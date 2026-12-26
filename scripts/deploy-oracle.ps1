@@ -57,17 +57,10 @@ rm -f /tmp/scoreblock-deploy.tar.gz
 mkdir -p "$RemoteDir/data/sessions" "$RemoteDir/data/shares"
 sudo chown -R 1000:1000 "$RemoteDir/data"
 sudo docker build -t scoreblock:latest "$RemoteDir"
-COOLIFY_UUID="$CoolifyServiceUuid"
-if [ -n "`$COOLIFY_UUID" ] && [ -d "/data/coolify/services/`$COOLIFY_UUID" ]; then
-  sudo docker compose --project-directory "/data/coolify/services/`$COOLIFY_UUID" up -d --pull never --force-recreate
+if [ -d "/data/coolify/services/$CoolifyServiceUuid" ]; then
+  sudo docker compose --project-directory "/data/coolify/services/$CoolifyServiceUuid" up -d --pull never --force-recreate
 else
-  FOUND_DIR=`$(sudo find /data/coolify/services -maxdepth 2 -name "docker-compose.yml" -exec grep -l "scoreblock:latest" {} + 2>/dev/null | head -n 1 | xargs -r dirname || true)
-  if [ -n "`$FOUND_DIR" ]; then
-    echo "Gefundener Coolify-Service: `$FOUND_DIR"
-    sudo docker compose --project-directory "`$FOUND_DIR" up -d --pull never --force-recreate
-  else
-    sudo docker compose up -d
-  fi
+  sudo docker compose up -d
 fi
 "@
 
