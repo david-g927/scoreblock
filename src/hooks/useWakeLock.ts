@@ -14,7 +14,6 @@ export function useWakeLock(active: boolean) {
 
   useEffect(() => {
     if (!supported || !active) {
-      setLocked(false);
       return;
     }
 
@@ -59,5 +58,5 @@ export function useWakeLock(active: boolean) {
     };
   }, [active, supported]);
 
-  return { supported, locked };
+  return { supported, locked: active && locked };
 }
