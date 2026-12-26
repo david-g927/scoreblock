@@ -1,4 +1,5 @@
 import { ChevronRight, Trash2, Trophy } from 'lucide-react';
+import { useMemo } from 'react';
 import { getStandings } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import { PlayerAvatar } from '../common/PlayerAvatar';
@@ -8,16 +9,19 @@ interface HistoryViewProps {
 }
 
 export function HistoryView({ onOpenMatch }: HistoryViewProps) {
-  const finished = useStore((s) =>
-    s.matches
-      .filter((m) => m.status === 'finished')
-      .sort(
-        (a, b) =>
-          new Date(b.finishedAt ?? b.updatedAt).getTime() -
-          new Date(a.finishedAt ?? a.updatedAt).getTime(),
-      ),
-  );
+  const allMatches = useStore((s) => s.matches);
   const deleteMatch = useStore((s) => s.deleteMatch);
+  const finished = useMemo(
+    () =>
+      allMatches
+        .filter((m) => m.status === 'finished')
+        .sort(
+          (a, b) =>
+            new Date(b.finishedAt ?? b.updatedAt).getTime() -
+            new Date(a.finishedAt ?? a.updatedAt).getTime(),
+        ),
+    [allMatches],
+  );
 
   return (
     <div className="space-y-4 p-4">

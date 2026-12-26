@@ -12,7 +12,9 @@ interface AppShellProps {
 }
 
 export function AppShell({ activeTab, onSelectTab, hideNav, children }: AppShellProps) {
-  const activeCount = useStore((s) => s.matches.filter((m) => m.status === 'active').length);
+  const activeCount = useStore((s) =>
+    s.matches.reduce((count, m) => (m.status === 'active' ? count + 1 : count), 0),
+  );
 
   const navItems: { id: NavTab; label: string; icon: typeof Gamepad2; badge?: number }[] = [
     { id: 'home', label: 'Spiele', icon: Gamepad2 },

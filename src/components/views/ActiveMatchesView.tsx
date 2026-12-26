@@ -1,4 +1,5 @@
 import { Play, Trash2 } from 'lucide-react';
+import { useMemo } from 'react';
 import { getStandings } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import { PlayerAvatar } from '../common/PlayerAvatar';
@@ -9,8 +10,12 @@ interface ActiveMatchesViewProps {
 }
 
 export function ActiveMatchesView({ onOpenMatch, onGoHome }: ActiveMatchesViewProps) {
-  const matches = useStore((s) => s.matches.filter((m) => m.status === 'active'));
+  const allMatches = useStore((s) => s.matches);
   const deleteMatch = useStore((s) => s.deleteMatch);
+  const matches = useMemo(
+    () => allMatches.filter((m) => m.status === 'active'),
+    [allMatches],
+  );
 
   return (
     <div className="space-y-4 p-4">
