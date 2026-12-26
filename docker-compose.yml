@@ -1,0 +1,37 @@
+services:
+  scoreblock:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: scoreblock:latest
+    container_name: scoreblock
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATA_DIR: /data
+    volumes:
+      - /data/scoreblock/data:/data
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - coolify
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=coolify"
+      - "traefik.http.middlewares.scoreblock-redirect-https.redirectscheme.scheme=https"
+      - "traefik.http.routers.scoreblock-http.entrypoints=http"
+      - "traefik.http.routers.scoreblock-http.middlewares=scoreblock-redirect-https"
+      - "traefik.http.routers.scoreblock-http.rule=Host(`scoreblock.132.226.202.117.sslip.io`)"
+      - "traefik.http.routers.scoreblock-https.entrypoints=https"
+      - "traefik.http.routers.scoreblock-https.rule=Host(`scoreblock.132.226.202.117.sslip.io`)"
+      - "traefik.http.routers.scoreblock-https.service=scoreblock-https"
+      - "traefik.http.routers.scoreblock-https.tls=true"
+      - "traefik.http.routers.scoreblock-https.tls.certresolver=letsencrypt"
+      - "traefik.http.services.scoreblock-https.loadbalancer.server.port=3000"
+
+networks:
+  coolify:
+    external: true

@@ -2,18 +2,22 @@ import {
   ArrowLeft,
   CheckCircle2,
   LineChart,
+  Radio,
   RotateCcw,
+  Share2,
   Sun,
   Trophy,
   Undo2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { getStandings, isMatchTargetTriggered } from '../../engine/scoring';
 import { useWakeLock } from '../../hooks/useWakeLock';
+import { getShareForMatch } from '../../services/api';
 import { useStore } from '../../store/useStore';
 import { Modal } from '../common/Modal';
 import { RoundChart } from '../common/RoundChart';
 import { ScoreboardHeader } from '../common/ScoreboardHeader';
+import { ShareMatchModal } from '../common/ShareMatchModal';
 import { Blitz31Tracker } from '../trackers/Blitz31Tracker';
 import { CaboTracker } from '../trackers/CaboTracker';
 import { CategoryTracker } from '../trackers/CategoryTracker';
@@ -46,6 +50,22 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
 
   const [keepAwake, setKeepAwake] = useState(wakeLockPref);
   const [chartOpen, setChartOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareState, setShareState] = useState<{ matchId: string; code: string | null }>({
+    matchId,
+    code: null,
+  });
+  const shareCode = shareState.matchId === matchId ? shareState.code : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    void getShareForMatch(matchId).then((code) => {
+      if (!cancelled) setShareState({ matchId, code });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [matchId]);
 
   const wake = useWakeLock(Boolean(match && match.status === 'active' && keepAwake));
 
@@ -155,6 +175,20 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             </button>
           )}
 
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            title={shareCode ? `Live geteilt (${shareCode})` : 'Spielstand live teilen'}
+            className={`flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-bold transition ${
+              shareCode
+                ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
+            }`}
+          >
+            {shareCode ? <Radio className="h-4 w-4 animate-pulse" /> : <Share2 className="h-4 w-4" />}
+            <span className="hidden sm:inline">{shareCode ? shareCode : 'Teilen'}</span>
+          </button>
+
           {supportsChart && (
             <button
               type="button"
@@ -262,6 +296,15 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
       >
         <RoundChart match={match} />
       </Modal>
+
+      {/* Live Share Modal */}
+      <ShareMatchModal
+        open={shareOpen}
+        match={match}
+        existingCode={shareCode}
+        onCodeChange={(code) => setShareState({ matchId, code })}
+        onClose={() => setShareOpen(false)}
+      />
     </div>
   );
 }

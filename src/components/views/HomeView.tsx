@@ -1,5 +1,6 @@
 import {
   Edit2,
+  Eye,
   Play,
   Plus,
   Search,
@@ -17,14 +18,16 @@ import { TemplateEditorModal } from '../setup/TemplateEditorModal';
 interface HomeViewProps {
   onSelectGame: (gameId: string, customTemplate?: CustomTemplate) => void;
   onOpenMatch: (matchId: string) => void;
+  onOpenLiveCode: (code: string) => void;
 }
 
-export function HomeView({ onSelectGame, onOpenMatch }: HomeViewProps) {
+export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeViewProps) {
   const matches = useStore((s) => s.matches);
   const customTemplates = useStore((s) => s.customTemplates);
   const deleteTemplate = useStore((s) => s.deleteTemplate);
 
   const [query, setQuery] = useState('');
+  const [liveCodeInput, setLiveCodeInput] = useState('');
   const [filter, setFilter] = useState<'all' | 'karten' | 'stich' | 'wuerfel' | 'custom'>('all');
   const [tplModalOpen, setTplModalOpen] = useState(false);
   const [editingTpl, setEditingTpl] = useState<CustomTemplate | undefined>(undefined);
@@ -118,7 +121,7 @@ export function HomeView({ onSelectGame, onOpenMatch }: HomeViewProps) {
       )}
 
       {/* Universal General Table Hero Card */}
-      <section>
+      <section className="space-y-3">
         <button
           type="button"
           onClick={() => onSelectGame(generalGame.id)}
@@ -135,6 +138,38 @@ export function HomeView({ onSelectGame, onOpenMatch }: HomeViewProps) {
             <Plus className="h-6 w-6" />
           </div>
         </button>
+
+        {/* Join Live Share Code */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const cleaned = liveCodeInput.replace(/\s+/g, '').toUpperCase();
+            if (cleaned.length >= 6) {
+              onOpenLiveCode(cleaned.slice(0, 6));
+              setLiveCodeInput('');
+            }
+          }}
+          className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+            <Eye className="h-4 w-4" />
+          </div>
+          <input
+            type="text"
+            maxLength={7}
+            value={liveCodeInput}
+            onChange={(e) => setLiveCodeInput(e.target.value.toUpperCase())}
+            placeholder="Live-Code eingeben (z.B. K7M9P2)..."
+            className="min-w-0 flex-1 bg-transparent font-mono text-sm font-bold tracking-wider uppercase outline-none placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400"
+          />
+          <button
+            type="submit"
+            disabled={liveCodeInput.replace(/\s+/g, '').length < 6}
+            className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-35"
+          >
+            Live ansehen
+          </button>
+        </form>
       </section>
 
       {/* Search & Filter */}

@@ -26,6 +26,8 @@ interface ScoreBlockStore {
   customTemplates: CustomTemplate[];
   theme: ThemeMode;
   wakeLockEnabled: boolean;
+  serverSyncStatus: 'connecting' | 'synced' | 'offline';
+  setServerSyncStatus: (status: 'connecting' | 'synced' | 'offline') => void;
 
   // Player actions
   addPlayer: (name: string, color?: string) => PlayerProfile;
@@ -95,6 +97,8 @@ export const useStore = create<ScoreBlockStore>()(
       customTemplates: [],
       theme: 'system',
       wakeLockEnabled: true,
+      serverSyncStatus: 'connecting',
+      setServerSyncStatus: (serverSyncStatus) => set({ serverSyncStatus }),
 
       addPlayer: (name, color) => {
         const trimmed = name.trim();
@@ -428,6 +432,13 @@ export const useStore = create<ScoreBlockStore>()(
     }),
     {
       name: 'scoreblock-storage-v1',
+      partialize: (state) => ({
+        players: state.players,
+        matches: state.matches,
+        customTemplates: state.customTemplates,
+        theme: state.theme,
+        wakeLockEnabled: state.wakeLockEnabled,
+      }),
     },
   ),
 );

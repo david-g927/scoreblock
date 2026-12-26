@@ -20,16 +20,21 @@
 - **Generelle Rundentabelle (Freier Modus):** Spieler × Runden Block-Layout mit fixierter Summenzeile, Ranking, Geber-Anzeige, Schnell-Buttons & Rechenausdrücken (z.B. `12+8`).
 - **Eigene Spielvorlagen:** Rundenbasiert (eigene Schnell-Buttons & Zielpunktzahl) oder als **Kategorien-Block** (für Brettspiel-Endwertungen).
 - **Spieltisch-Komfort:** Offline-PWA, Dark & Light Mode, **Screen Wake Lock**, Undo & Runden-Bearbeitung, gespeicherte Spieler, mehrere laufende Partien, Verlauf, Statistiken, SVG-Rundenverlaufsdiagramm sowie JSON Export/Import.
+- **Multi-User per Browser-Session-ID:** Jeder Browser erhält eine eigene persistente Session-ID (`X-Session-Id`), sodass mehrere Gruppen gleichzeitig spielen können, ohne sich Namen oder Partien zu überschreiben.
+- **Live-Ansicht teilen (URL, 6-stelliger Code & QR-Code):** Jede Partie kann live als schreibgeschützte Zuschauer-Ansicht geteilt werden (`/live/<CODE>`) – inkl. Echtzeit-Updates per Server-Sent Events (SSE).
 
 ## Entwicklung
 
 ```bash
 npm install
-npm run dev
-npm test
+npm run dev       # Frontend (Vite, /api Proxy -> :3000)
+node server/index.mjs # Backend-Server (Sessions & Live-Share)
+npm test          # Frontend- & Backend-Tests
 npm run build
 ```
 
-## Live-App (GitHub Pages)
+## Live-App & Deployment
 
-Nach dem Deployment erreichbar unter: `https://david-g927.github.io/scoreblock/`
+- **Oracle Server / Coolify (vollständig mit Session-Sync & Live-Teilen):** `https://scoreblock.132.226.202.117.sslip.io`
+- **1-Klick-Redeploy auf Oracle Server:** `.\scripts\deploy-oracle.ps1`
+- **GitHub Pages (statische Offline-PWA):** `https://david-g927.github.io/scoreblock/`
