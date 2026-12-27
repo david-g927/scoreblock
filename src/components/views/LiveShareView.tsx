@@ -99,7 +99,6 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
       // EventSource not available; polling fallback handles updates
     }
 
-    // Light polling fallback every 15s in case SSE reconnects slowly on mobile networks
     const poll = window.setInterval(() => {
       void loadSnapshot();
     }, 15_000);
@@ -112,7 +111,6 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
   }, [normalizedCode, loadSnapshot]);
 
   const renderReadOnlyBoard = (m: Match) => {
-    // Setting status='finished' disables all edit/add controls cleanly in every tracker
     const ro: Match = { ...m, status: 'finished' };
     if (ro.customTemplate?.mode === 'categories') return <CategoryTracker match={ro} />;
     switch (ro.gameId) {
@@ -152,35 +150,39 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
 
   return (
     <div className="min-h-dvh pb-10">
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+      <header className="sb-header-bar sticky top-0 z-30 flex items-center justify-between gap-2 px-3 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onExit}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
-            title="Zur ScoreBlock-Startseite"
+            aria-label="Zur ScoreBlock-Startseite"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors"
+            style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="truncate text-base font-extrabold">
+              <h1 className="font-display truncate text-base font-bold">
                 {match?.title ?? `Live-Code ${normalizedCode}`}
               </h1>
-              <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-extrabold text-indigo-600 dark:bg-slate-800 dark:text-indigo-400">
+              <span
+                translate="no"
+                className="font-score shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold"
+                style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-soft-text)' }}
+              >
                 {normalizedCode}
               </span>
             </div>
-            <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <Eye className="h-3 w-3" /> Zuschauer-Ansicht (schreibgeschützt)
+            <p className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+              <Eye className="h-3 w-3" aria-hidden="true" /> Zuschauer-Ansicht
               {updatedAt && (
                 <span>
-                  · Stand{' '}
-                  {new Date(updatedAt).toLocaleTimeString('de-DE', {
+                  ({new Intl.DateTimeFormat('de-DE', {
                     hour: '2-digit',
                     minute: '2-digit',
                     second: '2-digit',
-                  })}
+                  }).format(new Date(updatedAt))})
                 </span>
               )}
             </p>
@@ -189,39 +191,46 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
 
         <div className="flex shrink-0 items-center gap-1.5">
           {connected ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-              <Radio className="h-3 w-3 animate-pulse" /> LIVE
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-soft-text)' }}
+            >
+              <Radio className="h-3 w-3 animate-pulse" aria-hidden="true" /> LIVE
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800">
-              <WifiOff className="h-3 w-3" /> Sync
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold"
+              style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-muted)' }}
+            >
+              <WifiOff className="h-3 w-3" aria-hidden="true" /> Sync
             </span>
           )}
           <button
             type="button"
             onClick={() => void loadSnapshot()}
-            title="Jetzt aktualisieren"
-            className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+            aria-label="Spielstand jetzt aktualisieren"
+            className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+            style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
           >
-            <RefreshCw className="h-4 w-4" />
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       </header>
 
       <div className="space-y-4 p-4">
         {loading && !match && (
-          <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center text-sm font-semibold text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-            Lade Live-Spielstand ({normalizedCode})...
+          <div className="sb-surface p-10 text-center text-sm font-semibold" style={{ color: 'var(--text-muted)' }}>
+            Lade Live-Spielstand ({normalizedCode})…
           </div>
         )}
 
         {error && (
-          <div className="rounded-3xl border border-rose-200 bg-rose-50 p-6 text-center dark:border-rose-900/50 dark:bg-rose-950/30">
+          <div className="rounded-2xl border border-rose-300 bg-rose-500/10 p-6 text-center dark:border-rose-900/60">
             <p className="text-sm font-bold text-rose-700 dark:text-rose-300">{error}</p>
             <button
               type="button"
               onClick={onExit}
-              className="mt-4 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white"
+              className="sb-btn-primary mt-4 px-5 py-2.5 text-xs font-bold"
             >
               Zur Startseite
             </button>
@@ -231,17 +240,28 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
         {match && (
           <>
             {match.status === 'finished' && winner && (
-              <div className="flex items-center gap-3 rounded-3xl border border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50 p-4 dark:border-amber-700/60 dark:from-amber-950/40 dark:to-orange-950/30">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500 text-white">
+              <div
+                className="flex items-center gap-3 border p-4"
+                style={{
+                  backgroundColor: 'var(--gold-soft)',
+                  borderColor: 'var(--gold-border)',
+                  borderRadius: 'var(--radius-card)',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex h-11 w-11 items-center justify-center rounded-2xl text-white"
+                  style={{ backgroundColor: 'var(--gold)' }}
+                >
                   <Trophy className="h-5 w-5" />
-                </div>
+                </span>
                 <div>
-                  <div className="text-xs font-bold uppercase text-amber-700 dark:text-amber-400">
+                  <div className="text-xs font-bold" style={{ color: 'var(--gold)' }}>
                     Partie beendet – Sieger
                   </div>
-                  <div className="text-lg font-black">
+                  <div className="font-display text-lg font-bold">
                     {winner.player.name}{' '}
-                    <span className="text-sm font-bold text-amber-700 dark:text-amber-300">
+                    <span className="font-score text-sm font-bold" style={{ color: 'var(--gold)' }}>
                       (
                       {match.gameId === 'blitz31'
                         ? winner.secondaryLabel
@@ -258,10 +278,8 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
             {renderReadOnlyBoard(match)}
 
             {supportsChart && match.rounds.length > 0 && (
-              <section className="space-y-2 pt-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                  Live-Verlaufsdiagramm
-                </h2>
+              <section className="space-y-2.5 pt-2">
+                <h2 className="font-display text-base font-bold">Live-Verlaufsdiagramm</h2>
                 <RoundChart match={match} />
               </section>
             )}

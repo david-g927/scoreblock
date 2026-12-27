@@ -75,42 +75,66 @@ export function GeneralTracker({ match }: GeneralTrackerProps) {
   return (
     <div className="space-y-4">
       {/* View toggle */}
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-          {match.rounds.length} {match.rounds.length === 1 ? 'Runde' : 'Runden'} · Tippe auf eine Zeile zum Bearbeiten
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+          {match.rounds.length} {match.rounds.length === 1 ? 'Runde' : 'Runden'} – Zeile antippen zum Bearbeiten
         </span>
         <button
           type="button"
           onClick={() => setShowCumulative((v) => !v)}
-          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+          className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--text-secondary)',
+          }}
         >
           {showCumulative ? 'Rundenpunkte zeigen' : 'Zwischensumme zeigen'}
         </button>
       </div>
 
       {/* Classic Block Table: Players = Columns, Rounds = Rows */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="sb-surface overflow-hidden">
         <div className="score-table-scroll overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/90 dark:border-slate-800 dark:bg-slate-950/60">
-                <th className="sticky left-0 z-10 w-12 bg-slate-50 px-3 py-3 text-left text-xs font-bold text-slate-400 dark:bg-slate-950">
+              <tr
+                className="border-b"
+                style={{
+                  backgroundColor: 'var(--bg-surface-muted)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <th
+                  className="sticky left-0 z-10 w-12 px-3 py-3 text-left text-xs font-bold"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-muted)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
                   #
                 </th>
                 {match.players.map((p) => (
-                  <th key={p.id} className="min-w-[84px] px-3 py-2.5 text-right">
+                  <th key={p.id} className="min-w-[88px] px-3 py-2.5 text-right">
                     <div className="flex flex-col items-end gap-0.5">
                       <div className="flex items-center gap-1.5">
                         <span
+                          aria-hidden="true"
                           className="h-2.5 w-2.5 rounded-full"
                           style={{ backgroundColor: p.color }}
                         />
-                        <span className="max-w-[90px] truncate text-xs font-bold text-slate-800 dark:text-slate-100">
+                        <span className="max-w-[90px] truncate text-xs font-bold">
                           {p.name}
                         </span>
                       </div>
-                      <span className="text-[11px] font-extrabold tabular-nums text-indigo-600 dark:text-indigo-400">
-                        {totals[p.id]} <span className="font-normal text-slate-400">(#{rankMap[p.id]})</span>
+                      <span
+                        className="font-score text-[11px] font-bold"
+                        style={{ color: 'var(--accent-soft-text)' }}
+                      >
+                        {totals[p.id]}{' '}
+                        <span className="font-normal" style={{ color: 'var(--text-muted)' }}>
+                          (#{rankMap[p.id]})
+                        </span>
                       </span>
                     </div>
                   </th>
@@ -212,9 +236,9 @@ export function GeneralTracker({ match }: GeneralTrackerProps) {
         <button
           type="button"
           onClick={openNewRound}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 py-3.5 text-base font-bold text-white shadow-lg shadow-indigo-600/20 transition hover:bg-indigo-700 active:scale-[0.99]"
+          className="sb-btn-primary flex w-full items-center justify-center gap-2 py-3.5 text-base font-bold shadow-md"
         >
-          <Plus className="h-5 w-5" />
+          <Plus className="h-5 w-5" aria-hidden="true" />
           Runde {match.rounds.length + 1} eintragen
         </button>
       )}

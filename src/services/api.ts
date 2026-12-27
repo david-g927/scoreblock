@@ -1,7 +1,63 @@
-import type { CustomTemplate, Match, PlayerProfile } from '../types/game';
+import type { CustomTemplate, DesignStyle, Match, PlayerProfile, ThemeMode, UserSettings } from '../types/game';
 
 const SESSION_STORAGE_KEY = 'scoreblock-browser-session-id';
+const SESSION_COOKIE_NAME = 'scoreblock_session_id';
+const PREFS_COOKIE_NAME = 'scoreblock_prefs';
 const SESSION_ID_RE = /^[a-zA-Z0-9_-]{16,64}$/;
+const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
+
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const pairs = document.cookie.split(';');
+  for (const part of pairs) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === name) {
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return part.slice(idx + 1).trim();
+      }
+    }
+  }
+  return null;
+}
+
+function writeCookie(name: string, value: string) {
+  if (typeof document === 'undefined') return;
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${name}=${encodeURIComponent(value)}; Max-Age=${COOKIE_MAX_AGE}; Path=/; SameSite=Lax${secure}`;
+}
+
+export function savePreferencesCookie(settings: UserSettings) {
+  try {
+    writeCookie(PREFS_COOKIE_NAME, JSON.stringify(settings));
+  } catch {
+    // ignore cookie errors
+  }
+}
+
+export function readPreferencesCookie(): Partial<UserSettings> | null {
+  const raw = readCookie(PREFS_COOKIE_NAME);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<UserSettings>;
+    const validTheme: ThemeMode[] = ['system', 'light', 'dark'];
+    const validDesign: DesignStyle[] = ['tabletop', 'studio', 'arcade'];
+    const out: Partial<UserSettings> = {};
+    if (parsed.theme && validTheme.includes(parsed.theme)) out.theme = parsed.theme;
+    if (parsed.designStyle && validDesign.includes(parsed.designStyle)) {
+      out.designStyle = parsed.designStyle;
+    }
+    if (typeof parsed.wakeLockEnabled === 'boolean') {
+      out.wakeLockEnabled = parsed.wakeLockEnabled;
+    }
+    return out;
+  } catch {
+    return null;
+  }
+}
 
 function generateSessionId(): string {
   const bytes = new Uint8Array(16);
@@ -18,12 +74,25 @@ function generateSessionId(): string {
 
 export function getBrowserSessionId(): string {
   try {
-    const existing = localStorage.getItem(SESSION_STORAGE_KEY);
-    if (existing && SESSION_ID_RE.test(existing)) {
-      return existing;
+    const fromStorage = localStorage.getItem(SESSION_STORAGE_KEY);
+    if (fromStorage && SESSION_ID_RE.test(fromStorage)) {
+      // Ensure cookie stays in sync with localStorage
+      if (readCookie(SESSION_COOKIE_NAME) !== fromStorage) {
+        writeCookie(SESSION_COOKIE_NAME, fromStorage);
+      }
+      return fromStorage;
     }
+
+    // Fallback to persistent cookie (survives localStorage clears!)
+    const fromCookie = readCookie(SESSION_COOKIE_NAME);
+    if (fromCookie && SESSION_ID_RE.test(fromCookie)) {
+      localStorage.setItem(SESSION_STORAGE_KEY, fromCookie);
+      return fromCookie;
+    }
+
     const created = generateSessionId();
     localStorage.setItem(SESSION_STORAGE_KEY, created);
+    writeCookie(SESSION_COOKIE_NAME, created);
     return created;
   } catch {
     return generateSessionId();
@@ -33,7 +102,12 @@ export function getBrowserSessionId(): string {
 export function setBrowserSessionId(nextId: string): boolean {
   const trimmed = nextId.trim();
   if (!SESSION_ID_RE.test(trimmed)) return false;
-  localStorage.setItem(SESSION_STORAGE_KEY, trimmed);
+  try {
+    localStorage.setItem(SESSION_STORAGE_KEY, trimmed);
+  } catch {
+    // ignore
+  }
+  writeCookie(SESSION_COOKIE_NAME, trimmed);
   return true;
 }
 
@@ -42,7 +116,6 @@ export function isValidSessionId(id: string): boolean {
 }
 
 export function getApiBase(): string {
-  // Always resolve against origin root so /live/:code routes also hit /api/...
   return `${window.location.origin}/api`;
 }
 
@@ -59,6 +132,7 @@ export interface ServerSessionPayload {
   players: PlayerProfile[];
   matches: Match[];
   customTemplates: CustomTemplate[];
+  settings?: Partial<UserSettings>;
   updatedAt?: string | null;
 }
 
@@ -81,7 +155,7 @@ export async function fetchServerSession(
 }
 
 export async function saveServerSession(
-  payload: Pick<ServerSessionPayload, 'players' | 'matches' | 'customTemplates'>,
+  payload: Pick<ServerSessionPayload, 'players' | 'matches' | 'customTemplates' | 'settings'>,
   sessionId = getBrowserSessionId(),
 ): Promise<boolean> {
   try {

@@ -122,8 +122,8 @@ export function ShareMatchModal({
     >
       <div className="space-y-4">
         {loading && !activeCode && (
-          <div className="py-10 text-center text-sm font-semibold text-slate-500">
-            Erstelle Live-Link...
+          <div className="py-10 text-center text-sm font-semibold" style={{ color: 'var(--text-muted)' }}>
+            Erstelle Live-Link…
           </div>
         )}
 
@@ -171,7 +171,9 @@ export function ShareMatchModal({
                 <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs dark:border-slate-700">
                   <img
                     src={qrDataUrl}
-                    alt={`QR-Code für ${activeCode}`}
+                    width={176}
+                    height={176}
+                    alt={`QR-Code für Spielstand-Code ${activeCode}`}
                     className="h-44 w-44 rounded-lg"
                   />
                 </div>
@@ -217,7 +219,7 @@ export function ShareMatchModal({
                   onClick={handleNativeShare}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 py-2.5 text-xs font-bold text-white dark:bg-white dark:text-slate-900"
                 >
-                  <Share2 className="h-4 w-4" /> Teilen...
+                  <Share2 className="h-4 w-4" aria-hidden="true" /> Teilen…
                 </button>
               )}
               <a

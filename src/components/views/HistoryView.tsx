@@ -2,6 +2,7 @@ import { ChevronRight, Trash2, Trophy } from 'lucide-react';
 import { useMemo } from 'react';
 import { getStandings } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
+import { GameIcon } from '../common/GameIcon';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 
 interface HistoryViewProps {
@@ -24,59 +25,77 @@ export function HistoryView({ onOpenMatch }: HistoryViewProps) {
   );
 
   return (
-    <div className="space-y-4 p-4">
-      <header className="pt-1">
-        <h1 className="text-2xl font-black">Spielverlauf</h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Alle abgeschlossenen Partien mit Endstand, Verlaufsdiagramm & Revanche-Funktion.
+    <div className="space-y-5 px-4 py-5">
+      <header>
+        <h1 className="font-display text-2xl font-bold tracking-tight">Spielverlauf</h1>
+        <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+          Abgeschlossene Partien mit Endstand, Verlaufsdiagramm und direkter Revanche.
         </p>
       </header>
 
       {finished.length === 0 ? (
-        <div className="rounded-3xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-          Noch keine abgeschlossenen Partien. Beende eine Partie, um sie hier im Verlauf zu sehen.
+        <div className="sb-surface p-10 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+          Noch keine abgeschlossenen Partien. Beende eine Partie, um sie hier festzuhalten.
         </div>
       ) : (
         <div className="space-y-3">
           {finished.map((m) => {
             const standings = getStandings(m);
             const winner = standings[0];
-            const dateStr = new Date(m.finishedAt ?? m.updatedAt).toLocaleDateString('de-DE', {
+            const dateStr = new Intl.DateTimeFormat('de-DE', {
               day: '2-digit',
               month: 'short',
               year: 'numeric',
-            });
+            }).format(new Date(m.finishedAt ?? m.updatedAt));
             return (
-              <div
-                key={m.id}
-                className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
-              >
+              <div key={m.id} className="sb-surface flex items-center justify-between gap-2 p-4">
                 <button
                   type="button"
                   onClick={() => onOpenMatch(m.id)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-base font-extrabold">{m.title}</span>
-                    <span className="text-xs text-slate-400">{dateStr}</span>
-                  </div>
-                  {winner && (
-                    <div className="mt-1 flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-                      <Trophy className="h-3.5 w-3.5" />
-                      <span>
-                        Sieger: {winner.player.name} (
-                        {m.gameId === 'blitz31' ? winner.secondaryLabel : `${winner.total} Pkt.`})
-                      </span>
+                  <div className="flex items-center gap-2.5">
+                    <GameIcon
+                      gameId={m.gameId}
+                      customColor={m.customTemplate?.color}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-display truncate text-base font-bold">{m.title}</span>
+                        <span className="shrink-0 text-xs" style={{ color: 'var(--text-muted)' }}>
+                          {dateStr}
+                        </span>
+                      </div>
+                      {winner && (
+                        <div
+                          className="mt-0.5 flex items-center gap-1.5 text-xs font-bold"
+                          style={{ color: 'var(--gold)' }}
+                        >
+                          <Trophy className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>
+                            Sieger: {winner.player.name} (
+                            {m.gameId === 'blitz31'
+                              ? winner.secondaryLabel
+                              : `${winner.total} Pkt.`}
+                            )
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  )}
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {standings.map((s) => (
                       <span
                         key={s.player.id}
-                        className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-semibold dark:bg-slate-800"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold"
+                        style={{ backgroundColor: 'var(--bg-surface-muted)' }}
                       >
                         <PlayerAvatar name={s.player.name} color={s.player.color} size="xs" />
-                        {s.player.name}: <strong>{m.gameId === 'blitz31' ? s.secondaryLabel : s.total}</strong>
+                        {s.player.name}:{' '}
+                        <strong className="font-score">
+                          {m.gameId === 'blitz31' ? s.secondaryLabel : s.total}
+                        </strong>
                       </span>
                     ))}
                   </div>
@@ -86,17 +105,19 @@ export function HistoryView({ onOpenMatch }: HistoryViewProps) {
                   <button
                     type="button"
                     onClick={() => deleteMatch(m.id)}
-                    className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/40"
-                    title="Löschen"
+                    aria-label={`Partie ${m.title} aus Verlauf löschen`}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-rose-500 transition-colors hover:bg-rose-500/10"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => onOpenMatch(m.id)}
-                    className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    aria-label={`Details für ${m.title} öffnen`}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+                    style={{ color: 'var(--text-muted)' }}
                   >
-                    <ChevronRight className="h-5 w-5" />
+                    <ChevronRight className="h-5 w-5" aria-hidden="true" />
                   </button>
                 </div>
               </div>

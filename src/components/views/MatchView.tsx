@@ -72,13 +72,15 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
   if (!match) {
     return (
       <div className="p-6 text-center">
-        <p className="text-sm text-slate-500">Partie nicht gefunden.</p>
+        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          Partie nicht gefunden.
+        </p>
         <button
           type="button"
           onClick={onBack}
-          className="mt-4 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white"
+          className="sb-btn-primary mt-4 px-5 py-2.5 text-sm font-bold"
         >
-          Zurück
+          Zurück zur Übersicht
         </button>
       </div>
     );
@@ -139,22 +141,23 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
 
   return (
     <div className="min-h-dvh pb-10">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+      <header className="sb-header-bar sticky top-0 z-30 flex items-center justify-between gap-2 px-3 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={onBack}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+            aria-label="Zurück"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors"
+            style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-extrabold">{match.title}</h1>
-            <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {match.status === 'finished' ? 'Abgeschlossen' : 'Läuft'} · {match.players.length}{' '}
+            <h1 className="font-display truncate text-base font-bold">{match.title}</h1>
+            <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+              {match.status === 'finished' ? 'Abgeschlossen' : 'Aktiv'}, {match.players.length}{' '}
               Spieler
-              {supportsChart ? ` · ${match.rounds.length} Runden` : ''}
+              {supportsChart ? `, ${match.rounds.length} Runden` : ''}
             </p>
           </div>
         </div>
@@ -164,39 +167,49 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             <button
               type="button"
               onClick={() => setKeepAwake((v) => !v)}
+              aria-label={keepAwake ? 'Bildschirm-Wachhalten ausschalten' : 'Bildschirm wach halten'}
               title={keepAwake ? 'Display bleibt wach' : 'Display-Sperre normal'}
-              className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
-                wake.locked
-                  ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
-                  : 'bg-slate-100 text-slate-400 dark:bg-slate-800'
-              }`}
+              className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+              style={{
+                backgroundColor: wake.locked ? 'var(--gold-soft)' : 'var(--bg-surface-muted)',
+                color: wake.locked ? 'var(--gold)' : 'var(--text-muted)',
+              }}
             >
-              <Sun className="h-4 w-4" />
+              <Sun className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setShareOpen(true)}
+            aria-label={shareCode ? `Live geteilt mit Code ${shareCode}` : 'Spielstand live teilen'}
             title={shareCode ? `Live geteilt (${shareCode})` : 'Spielstand live teilen'}
-            className={`flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-bold transition ${
-              shareCode
-                ? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
-            }`}
+            className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold transition-colors"
+            style={{
+              backgroundColor: shareCode ? 'var(--accent-soft)' : 'var(--bg-surface-muted)',
+              color: shareCode ? 'var(--accent-soft-text)' : 'var(--text-primary)',
+            }}
           >
-            {shareCode ? <Radio className="h-4 w-4 animate-pulse" /> : <Share2 className="h-4 w-4" />}
-            <span className="hidden sm:inline">{shareCode ? shareCode : 'Teilen'}</span>
+            {shareCode ? (
+              <Radio className="h-4 w-4 animate-pulse" aria-hidden="true" />
+            ) : (
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+            )}
+            <span className="hidden sm:inline" translate="no">
+              {shareCode ? shareCode : 'Teilen'}
+            </span>
           </button>
 
           {supportsChart && (
             <button
               type="button"
               onClick={() => setChartOpen(true)}
+              aria-label="Verlaufsdiagramm öffnen"
               title="Verlaufsdiagramm"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+              className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+              style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
             >
-              <LineChart className="h-4 w-4" />
+              <LineChart className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
 
@@ -204,10 +217,12 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             <button
               type="button"
               onClick={() => undoLastRound(match.id)}
+              aria-label="Letzte Runde rückgängig machen"
               title="Letzte Runde rückgängig"
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200"
+              className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+              style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
             >
-              <Undo2 className="h-4 w-4" />
+              <Undo2 className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
 
@@ -215,38 +230,50 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             <button
               type="button"
               onClick={() => finishMatch(match.id)}
-              className="flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-2xs hover:bg-emerald-700"
+              aria-label="Partie beenden"
+              className="sb-btn-primary flex h-10 items-center gap-1.5 px-3 text-xs font-bold"
             >
-              <CheckCircle2 className="h-4 w-4" />
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Beenden</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => reopenMatch(match.id)}
-              className="flex items-center gap-1 rounded-xl bg-slate-200 px-3 py-2 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold"
+              style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Öffnen
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Öffnen
             </button>
           )}
         </div>
       </header>
 
       <div className="space-y-4 p-4">
-        {/* Finished Winner Banner */}
         {match.status === 'finished' && winner && (
-          <div className="flex flex-col gap-3 rounded-3xl border border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50 p-4 dark:border-amber-700/60 dark:from-amber-950/40 dark:to-orange-950/30 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            className="flex flex-col gap-3 border p-4 sm:flex-row sm:items-center sm:justify-between"
+            style={{
+              backgroundColor: 'var(--gold-soft)',
+              borderColor: 'var(--gold-border)',
+              borderRadius: 'var(--radius-card)',
+            }}
+          >
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500 text-white shadow-md">
+              <span
+                aria-hidden="true"
+                className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm"
+                style={{ backgroundColor: 'var(--gold)' }}
+              >
                 <Trophy className="h-6 w-6" />
-              </div>
+              </span>
               <div>
-                <div className="text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                <div className="text-xs font-bold" style={{ color: 'var(--gold)' }}>
                   Sieger der Partie
                 </div>
-                <div className="text-xl font-black text-slate-900 dark:text-white">
+                <div className="font-display text-xl font-bold">
                   {winner.player.name}{' '}
-                  <span className="text-base font-bold text-amber-700 dark:text-amber-300">
+                  <span className="font-score text-base font-bold" style={{ color: 'var(--gold)' }}>
                     ({match.gameId === 'blitz31' ? winner.secondaryLabel : `${winner.total} Pkt.`})
                   </span>
                 </div>
@@ -255,38 +282,44 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             <button
               type="button"
               onClick={handleRematch}
-              className="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-indigo-700"
+              className="sb-btn-primary px-4 py-2.5 text-xs font-bold"
             >
               Revanche starten
             </button>
           </div>
         )}
 
-        {/* Target Reached Hint Banner */}
         {match.status === 'active' && targetStatus.triggered && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-300 bg-emerald-50 p-3.5 text-xs dark:border-emerald-800 dark:bg-emerald-950/40">
-            <div className="flex items-center gap-2 font-bold text-emerald-900 dark:text-emerald-200">
-              <Trophy className="h-4 w-4 text-emerald-600" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-wrap items-center justify-between gap-2 border p-3.5 text-xs"
+            style={{
+              backgroundColor: 'var(--accent-soft)',
+              borderColor: 'var(--accent)',
+              borderRadius: 'var(--radius-card)',
+              color: 'var(--accent-soft-text)',
+            }}
+          >
+            <div className="flex items-center gap-2 font-bold">
+              <Trophy className="h-4 w-4" aria-hidden="true" />
               <span>{targetStatus.reason}</span>
             </div>
             <button
               type="button"
               onClick={() => finishMatch(match.id)}
-              className="rounded-xl bg-emerald-600 px-3 py-1.5 font-extrabold text-white"
+              className="sb-btn-primary px-3.5 py-1.5 text-xs font-bold"
             >
               Partie abschließen
             </button>
           </div>
         )}
 
-        {/* Live Standings Header */}
         <ScoreboardHeader match={match} onRotateDealer={() => rotateDealer(match.id)} />
 
-        {/* Game-Specific Tracker */}
         {renderTracker()}
       </div>
 
-      {/* Progression Chart Modal */}
       <Modal
         open={chartOpen}
         onClose={() => setChartOpen(false)}
@@ -297,7 +330,6 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
         <RoundChart match={match} />
       </Modal>
 
-      {/* Live Share Modal */}
       <ShareMatchModal
         open={shareOpen}
         match={match}

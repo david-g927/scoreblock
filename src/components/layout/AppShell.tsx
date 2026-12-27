@@ -25,12 +25,22 @@ export function AppShell({ activeTab, onSelectTab, hideNav, children }: AppShell
   ];
 
   return (
-    <div className="min-h-dvh bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <main className={`mx-auto max-w-4xl ${hideNav ? '' : 'pb-24'}`}>{children}</main>
+    <div className="min-h-dvh">
+      <main className={`mx-auto max-w-4xl ${hideNav ? '' : 'pb-28'}`}>{children}</main>
 
       {!hideNav && (
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/90 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
-          <div className="mx-auto flex max-w-4xl items-center justify-around px-1 py-1.5">
+        <nav
+          aria-label="Hauptnavigation"
+          className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5"
+        >
+          <div
+            className="mx-auto flex max-w-xl items-center justify-around rounded-2xl border px-1.5 py-1.5 backdrop-blur-md"
+            style={{
+              backgroundColor: 'var(--bg-nav)',
+              borderColor: 'var(--border-subtle)',
+              boxShadow: 'var(--shadow-elevated)',
+            }}
+          >
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -38,21 +48,25 @@ export function AppShell({ activeTab, onSelectTab, hideNav, children }: AppShell
                 <button
                   key={item.id}
                   type="button"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => onSelectTab(item.id)}
-                  className={`relative flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold transition ${
-                    isActive
-                      ? 'text-indigo-600 dark:text-indigo-400'
-                      : 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-                  }`}
+                  className="relative flex min-h-11 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-semibold transition-colors"
+                  style={{
+                    backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
+                    color: isActive ? 'var(--accent-soft-text)' : 'var(--text-muted)',
+                  }}
                 >
-                  <div className="relative">
-                    <Icon className={`h-5 w-5 ${isActive ? 'stroke-[2.4]' : ''}`} />
+                  <span className="relative">
+                    <Icon className="h-5 w-5" strokeWidth={isActive ? 2.3 : 1.9} aria-hidden="true" />
                     {item.badge !== undefined && (
-                      <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-indigo-600 px-1 text-[10px] font-bold text-white">
+                      <span
+                        className="absolute -right-2.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 font-score text-[10px] font-bold"
+                        style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+                      >
                         {item.badge}
                       </span>
                     )}
-                  </div>
+                  </span>
                   <span>{item.label}</span>
                 </button>
               );

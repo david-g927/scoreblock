@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react';
 import {
   fetchServerSession,
   getBrowserSessionId,
+  readPreferencesCookie,
+  savePreferencesCookie,
   saveServerSession,
 } from '../../services/api';
 import { useStore } from '../../store/useStore';
@@ -10,18 +12,34 @@ export function SessionSyncEffect() {
   const players = useStore((s) => s.players);
   const matches = useStore((s) => s.matches);
   const customTemplates = useStore((s) => s.customTemplates);
+  const theme = useStore((s) => s.theme);
+  const designStyle = useStore((s) => s.designStyle);
+  const wakeLockEnabled = useStore((s) => s.wakeLockEnabled);
   const importBackup = useStore((s) => s.importBackup);
+  const applySettings = useStore((s) => s.applySettings);
   const setServerSyncStatus = useStore((s) => s.setServerSyncStatus);
 
   const hydratedRef = useRef(false);
   const saveTimerRef = useRef<number | null>(null);
 
-  // 1. Initial sync on mount for this browser's session ID
+  // 1. Initial sync on mount: cookie prefs fallback + server session hydration
   useEffect(() => {
     let cancelled = false;
     const sessionId = getBrowserSessionId();
 
     const init = async () => {
+      const localBefore = useStore.getState();
+      const localEmpty =
+        localBefore.players.length === 0 &&
+        localBefore.matches.length === 0 &&
+        localBefore.customTemplates.length === 0;
+
+      // If localStorage was cleared, restore prefs from cookie right away
+      if (localEmpty) {
+        const cookiePrefs = readPreferencesCookie();
+        if (cookiePrefs) applySettings(cookiePrefs);
+      }
+
       const remote = await fetchServerSession(sessionId);
       if (cancelled) return;
 
@@ -32,13 +50,13 @@ export function SessionSyncEffect() {
       }
 
       const localState = useStore.getState();
-      const localEmpty =
+      const isStillEmpty =
         localState.players.length === 0 &&
         localState.matches.length === 0 &&
         localState.customTemplates.length === 0;
 
       if (remote.exists) {
-        if (localEmpty) {
+        if (isStillEmpty) {
           importBackup(
             {
               version: 1,
@@ -46,17 +64,17 @@ export function SessionSyncEffect() {
               players: remote.players,
               matches: remote.matches,
               customTemplates: remote.customTemplates ?? [],
+              settings: remote.settings,
             },
             'replace',
           );
         } else {
-          // Merge remote into local without overwriting newer local matches
           const remoteNewerMatches = remote.matches.filter((rm) => {
             const lm = localState.matches.find((m) => m.id === rm.id);
             if (!lm) return true;
             return new Date(rm.updatedAt).getTime() > new Date(lm.updatedAt).getTime();
           });
-          if (remoteNewerMatches.length > 0 || remote.players.length > 0) {
+          if (remoteNewerMatches.length > 0 || remote.players.length > 0 || remote.settings) {
             importBackup(
               {
                 version: 1,
@@ -64,6 +82,7 @@ export function SessionSyncEffect() {
                 players: remote.players,
                 matches: remoteNewerMatches,
                 customTemplates: remote.customTemplates ?? [],
+                settings: remote.settings,
               },
               'merge',
             );
@@ -74,34 +93,41 @@ export function SessionSyncEffect() {
       hydratedRef.current = true;
       setServerSyncStatus('synced');
 
-      // Ensure server has the latest merged state
       const after = useStore.getState();
-      if (
-        after.players.length > 0 ||
-        after.matches.length > 0 ||
-        after.customTemplates.length > 0
-      ) {
-        const ok = await saveServerSession(
-          {
-            players: after.players,
-            matches: after.matches,
-            customTemplates: after.customTemplates,
+      savePreferencesCookie({
+        theme: after.theme,
+        designStyle: after.designStyle,
+        wakeLockEnabled: after.wakeLockEnabled,
+      });
+
+      const ok = await saveServerSession(
+        {
+          players: after.players,
+          matches: after.matches,
+          customTemplates: after.customTemplates,
+          settings: {
+            theme: after.theme,
+            designStyle: after.designStyle,
+            wakeLockEnabled: after.wakeLockEnabled,
           },
-          sessionId,
-        );
-        if (!cancelled) setServerSyncStatus(ok ? 'synced' : 'offline');
-      }
+        },
+        sessionId,
+      );
+      if (!cancelled) setServerSyncStatus(ok ? 'synced' : 'offline');
     };
 
     void init();
     return () => {
       cancelled = true;
     };
-  }, [importBackup, setServerSyncStatus]);
+  }, [importBackup, applySettings, setServerSyncStatus]);
 
-  // 2. Debounced push to server whenever session data changes
+  // 2. Keep preferences cookie & server session synced on any change
   useEffect(() => {
     if (!hydratedRef.current) return;
+
+    const currentSettings = { theme, designStyle, wakeLockEnabled };
+    savePreferencesCookie(currentSettings);
 
     if (saveTimerRef.current) {
       window.clearTimeout(saveTimerRef.current);
@@ -112,6 +138,7 @@ export function SessionSyncEffect() {
         players,
         matches,
         customTemplates,
+        settings: currentSettings,
       });
       setServerSyncStatus(ok ? 'synced' : 'offline');
     }, 350);
@@ -121,7 +148,7 @@ export function SessionSyncEffect() {
         window.clearTimeout(saveTimerRef.current);
       }
     };
-  }, [players, matches, customTemplates, setServerSyncStatus]);
+  }, [players, matches, customTemplates, theme, designStyle, wakeLockEnabled, setServerSyncStatus]);
 
   return null;
 }

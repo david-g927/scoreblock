@@ -68,15 +68,14 @@ export function PlayersStatsView() {
   };
 
   return (
-    <div className="space-y-6 p-4">
-      <header className="pt-1">
-        <h1 className="text-2xl font-black">Spieler & Statistiken</h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          Verwalte deine Spielgruppe und sieh dir Siege & Quoten aus allen abgeschlossenen Partien an.
+    <div className="space-y-6 px-4 py-5">
+      <header>
+        <h1 className="font-display text-2xl font-bold tracking-tight">Spieler & Statistiken</h1>
+        <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+          Deine gespeicherte Spielgruppe mit Siegen und Siegquote aus allen abgeschlossenen Partien.
         </p>
       </header>
 
-      {/* Add Player */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -84,56 +83,72 @@ export function PlayersStatsView() {
         }}
         className="flex gap-2"
       >
+        <label htmlFor="new-player-name" className="sr-only">
+          Neuen Spieler anlegen
+        </label>
         <input
+          id="new-player-name"
+          name="playerName"
           type="text"
+          autoComplete="off"
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
-          placeholder="Neuen Spieler anlegen..."
-          className="flex-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-900"
+          placeholder="Neuen Spieler anlegen…"
+          className="sb-input flex-1 px-4 py-3 text-sm"
         />
         <button
           type="submit"
           disabled={!newName.trim()}
-          className="flex items-center gap-1.5 rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"
+          className="sb-btn-primary flex items-center gap-1.5 px-4 py-3 text-sm font-bold disabled:opacity-40"
         >
-          <UserPlus className="h-4 w-4" /> Speichern
+          <UserPlus className="h-4 w-4" aria-hidden="true" /> Speichern
         </button>
       </form>
 
-      {/* Leaderboard */}
-      <section className="space-y-2.5">
-        <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">
-          <BarChart3 className="h-3.5 w-3.5 text-indigo-500" /> Ewige Rangliste ({finishedMatches.length}{' '}
-          abgeschlossene Partien)
-        </h2>
+      <section aria-labelledby="leaderboard-heading" className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 id="leaderboard-heading" className="font-display flex items-center gap-2 text-base font-bold">
+            <BarChart3 className="h-4 w-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            Ewige Rangliste
+          </h2>
+          <span className="font-score text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+            {finishedMatches.length} Partien
+          </span>
+        </div>
 
         {stats.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-400 dark:border-slate-800 dark:bg-slate-900">
+          <div className="sb-surface p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
             Noch keine Spieler angelegt.
           </div>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {stats.map((st, idx) => {
               const winRate = st.played > 0 ? Math.round((st.wins / st.played) * 100) : 0;
               const profile = players.find((p) => p.id === st.id);
               return (
                 <div
                   key={st.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900"
+                  className="sb-surface flex items-center justify-between gap-3 p-3.5"
                 >
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="w-5 text-center text-xs font-black text-slate-400">
+                    <span
+                      className="font-score w-6 text-center text-xs font-bold"
+                      style={{ color: idx === 0 && st.wins > 0 ? 'var(--gold)' : 'var(--text-muted)' }}
+                    >
                       #{idx + 1}
                     </span>
                     <PlayerAvatar name={st.name} color={st.color} size="md" />
                     <div className="min-w-0">
-                      <div className="truncate font-extrabold">{st.name}</div>
-                      <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                        <span className="inline-flex items-center gap-0.5 font-bold text-amber-600 dark:text-amber-400">
-                          <Trophy className="h-3 w-3" /> {st.wins} Siege
+                      <div className="truncate font-bold">{st.name}</div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
+                        <span
+                          className="font-score inline-flex items-center gap-1 font-bold"
+                          style={{ color: 'var(--gold)' }}
+                        >
+                          <Trophy className="h-3 w-3" aria-hidden="true" /> {st.wins} Siege
                         </span>
-                        <span>· {st.played} Partien</span>
-                        {st.played > 0 && <span>· {winRate}%</span>}
+                        <span className="font-score">{st.played} Partien</span>
+                        {st.played > 0 && <span className="font-score">{winRate}%</span>}
                       </div>
                     </div>
                   </div>
@@ -142,21 +157,24 @@ export function PlayersStatsView() {
                     <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
+                        aria-label={`Spieler ${profile.name} bearbeiten`}
                         onClick={() => {
                           setEditing(profile);
                           setEditName(profile.name);
                           setEditColor(profile.color);
                         }}
-                        className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                        className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                        style={{ color: 'var(--text-muted)' }}
                       >
-                        <Edit2 className="h-4 w-4" />
+                        <Edit2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
+                        aria-label={`Spieler ${profile.name} löschen`}
                         onClick={() => deletePlayer(profile.id)}
-                        className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-500 dark:hover:bg-rose-950/40"
+                        className="flex h-10 w-10 items-center justify-center rounded-xl text-rose-500 transition-colors hover:bg-rose-500/10"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -176,7 +194,8 @@ export function PlayersStatsView() {
             <button
               type="button"
               onClick={() => setEditing(null)}
-              className="flex-1 rounded-xl border border-slate-200 py-2.5 text-sm font-semibold dark:border-slate-700"
+              className="flex-1 rounded-xl border py-2.5 text-sm font-semibold"
+              style={{ borderColor: 'var(--border-subtle)' }}
             >
               Abbrechen
             </button>
@@ -188,7 +207,7 @@ export function PlayersStatsView() {
                 updatePlayer(editing.id, { name: editName.trim(), color: editColor });
                 setEditing(null);
               }}
-              className="flex-1 rounded-xl bg-indigo-600 py-2.5 text-sm font-bold text-white"
+              className="sb-btn-primary flex-1 py-2.5 text-sm font-bold disabled:opacity-40"
             >
               Speichern
             </button>
@@ -197,25 +216,31 @@ export function PlayersStatsView() {
       >
         <div className="space-y-4">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-500">Name</label>
+            <label htmlFor="edit-player-name" className="mb-1 block text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+              Name
+            </label>
             <input
+              id="edit-player-name"
               type="text"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-bold outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950"
+              className="sb-input w-full px-3.5 py-2.5 text-sm font-bold"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-500">Spielerfarbe</label>
+            <span className="mb-2 block text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+              Spielerfarbe
+            </span>
             <div className="flex flex-wrap gap-2">
               {PLAYER_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
+                  aria-label={`Farbe ${c} wählen`}
                   onClick={() => setEditColor(c)}
                   className={`h-8 w-8 rounded-full ${
                     editColor === c
-                      ? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-900'
+                      ? 'ring-2 ring-[var(--accent)] ring-offset-2 ring-offset-[var(--bg-surface)]'
                       : ''
                   }`}
                   style={{ backgroundColor: c }}

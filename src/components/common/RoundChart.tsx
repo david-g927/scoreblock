@@ -11,7 +11,7 @@ export function RoundChart({ match }: RoundChartProps) {
 
   if (roundCount === 0) {
     return (
-      <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+      <div className="sb-surface p-6 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
         Noch keine Runden für ein Verlaufsdiagramm vorhanden.
       </div>
     );
@@ -47,8 +47,13 @@ export function RoundChart({ match }: RoundChartProps) {
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full min-w-[320px]">
+      <div className="sb-surface overflow-x-auto p-3">
+        <svg
+          role="img"
+          aria-label="Punkteverlauf über die gespielten Runden"
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-auto w-full min-w-[320px]"
+        >
           {yTicks.map((val, i) => {
             const y = yFor(val);
             return (
@@ -58,15 +63,15 @@ export function RoundChart({ match }: RoundChartProps) {
                   x2={width - mr}
                   y1={y}
                   y2={y}
-                  stroke="currentColor"
-                  className="text-slate-200 dark:text-slate-800"
+                  stroke="var(--border-subtle)"
                   strokeWidth={1}
                 />
                 <text
                   x={ml - 6}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-slate-400 text-[10px]"
+                  fill="var(--text-muted)"
+                  fontSize={10}
                 >
                   {Math.round(val)}
                 </text>
@@ -81,7 +86,7 @@ export function RoundChart({ match }: RoundChartProps) {
                 x2={width - mr}
                 y1={yFor(target)}
                 y2={yFor(target)}
-                stroke="#f59e0b"
+                stroke="var(--gold)"
                 strokeWidth={1.5}
                 strokeDasharray="5 4"
               />
@@ -89,7 +94,9 @@ export function RoundChart({ match }: RoundChartProps) {
                 x={width - mr}
                 y={yFor(target) - 4}
                 textAnchor="end"
-                className="fill-amber-500 text-[10px] font-semibold"
+                fill="var(--gold)"
+                fontSize={10}
+                fontWeight={700}
               >
                 Ziel {target}
               </text>
@@ -98,7 +105,10 @@ export function RoundChart({ match }: RoundChartProps) {
 
           {series.map(({ player, points }) => {
             const d = points
-              .map((val, idx) => `${idx === 0 ? 'M' : 'L'} ${xFor(idx).toFixed(1)} ${yFor(val).toFixed(1)}`)
+              .map(
+                (val, idx) =>
+                  `${idx === 0 ? 'M' : 'L'} ${xFor(idx).toFixed(1)} ${yFor(val).toFixed(1)}`,
+              )
               .join(' ');
             return (
               <g key={player.id}>
@@ -115,7 +125,7 @@ export function RoundChart({ match }: RoundChartProps) {
                     key={idx}
                     cx={xFor(idx)}
                     cy={yFor(val)}
-                    r={idx === points.length - 1 ? 4 : 2.5}
+                    r={idx === points.length - 1 ? 4.2 : 2.5}
                     fill={player.color}
                   />
                 ))}
@@ -123,9 +133,13 @@ export function RoundChart({ match }: RoundChartProps) {
             );
           })}
 
-          {/* X-axis round labels */}
           {Array.from({ length: roundCount + 1 }, (_, i) => {
-            if (roundCount > 12 && i !== 0 && i !== roundCount && i % Math.ceil(roundCount / 6) !== 0) {
+            if (
+              roundCount > 12 &&
+              i !== 0 &&
+              i !== roundCount &&
+              i % Math.ceil(roundCount / 6) !== 0
+            ) {
               return null;
             }
             return (
@@ -134,7 +148,8 @@ export function RoundChart({ match }: RoundChartProps) {
                 x={xFor(i)}
                 y={height - 6}
                 textAnchor="middle"
-                className="fill-slate-400 text-[10px]"
+                fill="var(--text-muted)"
+                fontSize={10}
               >
                 {i === 0 ? 'Start' : `R${i}`}
               </text>
@@ -147,13 +162,15 @@ export function RoundChart({ match }: RoundChartProps) {
         {series.map(({ player, points }) => (
           <div
             key={player.id}
-            className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium dark:border-slate-800 dark:bg-slate-900"
+            className="sb-surface flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
           >
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: player.color }} />
-            <span className="text-slate-700 dark:text-slate-200">{player.name}</span>
-            <span className="font-bold tabular-nums text-slate-900 dark:text-white">
-              {points[points.length - 1]}
-            </span>
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: player.color }}
+            />
+            <span>{player.name}</span>
+            <span className="font-score font-bold">{points[points.length - 1]}</span>
           </div>
         ))}
       </div>

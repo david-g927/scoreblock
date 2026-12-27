@@ -4,6 +4,7 @@ import { PLAYER_COLORS } from '../data/games';
 import type {
   AppBackupData,
   CustomTemplate,
+  DesignStyle,
   GameConfig,
   KniffelFieldKey,
   Match,
@@ -11,6 +12,7 @@ import type {
   MatchRound,
   PlayerProfile,
   ThemeMode,
+  UserSettings,
 } from '../types/game';
 
 export function makeId(prefix = 'id'): string {
@@ -25,6 +27,7 @@ interface ScoreBlockStore {
   matches: Match[];
   customTemplates: CustomTemplate[];
   theme: ThemeMode;
+  designStyle: DesignStyle;
   wakeLockEnabled: boolean;
   serverSyncStatus: 'connecting' | 'synced' | 'offline';
   setServerSyncStatus: (status: 'connecting' | 'synced' | 'offline') => void;
@@ -83,7 +86,9 @@ interface ScoreBlockStore {
 
   // Settings & Backup
   setTheme: (theme: ThemeMode) => void;
+  setDesignStyle: (style: DesignStyle) => void;
   setWakeLockEnabled: (enabled: boolean) => void;
+  applySettings: (settings: Partial<UserSettings>) => void;
   exportBackup: () => AppBackupData;
   importBackup: (data: AppBackupData, mode?: 'merge' | 'replace') => void;
   resetAllData: () => void;
@@ -96,6 +101,7 @@ export const useStore = create<ScoreBlockStore>()(
       matches: [],
       customTemplates: [],
       theme: 'system',
+      designStyle: 'tabletop',
       wakeLockEnabled: true,
       serverSyncStatus: 'connecting',
       setServerSyncStatus: (serverSyncStatus) => set({ serverSyncStatus }),
@@ -383,7 +389,17 @@ export const useStore = create<ScoreBlockStore>()(
       },
 
       setTheme: (theme) => set({ theme }),
+      setDesignStyle: (designStyle) => set({ designStyle }),
       setWakeLockEnabled: (wakeLockEnabled) => set({ wakeLockEnabled }),
+      applySettings: (settings) =>
+        set((s) => ({
+          theme: settings.theme ?? s.theme,
+          designStyle: settings.designStyle ?? s.designStyle,
+          wakeLockEnabled:
+            typeof settings.wakeLockEnabled === 'boolean'
+              ? settings.wakeLockEnabled
+              : s.wakeLockEnabled,
+        })),
 
       exportBackup: () => {
         const state = get();
@@ -393,6 +409,11 @@ export const useStore = create<ScoreBlockStore>()(
           players: state.players,
           matches: state.matches,
           customTemplates: state.customTemplates,
+          settings: {
+            theme: state.theme,
+            designStyle: state.designStyle,
+            wakeLockEnabled: state.wakeLockEnabled,
+          },
         };
       },
 
@@ -400,12 +421,21 @@ export const useStore = create<ScoreBlockStore>()(
         if (!data || !Array.isArray(data.matches) || !Array.isArray(data.players)) {
           throw new Error('Ungültiges Backup-Format');
         }
+        const settingsPatch: Partial<UserSettings> = {};
+        if (data.settings?.theme) settingsPatch.theme = data.settings.theme;
+        if (data.settings?.designStyle) settingsPatch.designStyle = data.settings.designStyle;
+        if (typeof data.settings?.wakeLockEnabled === 'boolean') {
+          settingsPatch.wakeLockEnabled = data.settings.wakeLockEnabled;
+        }
         if (mode === 'replace') {
-          set({
+          set((s) => ({
             players: data.players,
             matches: data.matches,
             customTemplates: Array.isArray(data.customTemplates) ? data.customTemplates : [],
-          });
+            theme: settingsPatch.theme ?? s.theme,
+            designStyle: settingsPatch.designStyle ?? s.designStyle,
+            wakeLockEnabled: settingsPatch.wakeLockEnabled ?? s.wakeLockEnabled,
+          }));
           return;
         }
         set((s) => {
@@ -422,6 +452,9 @@ export const useStore = create<ScoreBlockStore>()(
               (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
             ),
             customTemplates: mergeById(s.customTemplates, data.customTemplates ?? []),
+            theme: settingsPatch.theme ?? s.theme,
+            designStyle: settingsPatch.designStyle ?? s.designStyle,
+            wakeLockEnabled: settingsPatch.wakeLockEnabled ?? s.wakeLockEnabled,
           };
         });
       },
@@ -437,6 +470,7 @@ export const useStore = create<ScoreBlockStore>()(
         matches: state.matches,
         customTemplates: state.customTemplates,
         theme: state.theme,
+        designStyle: state.designStyle,
         wakeLockEnabled: state.wakeLockEnabled,
       }),
     },

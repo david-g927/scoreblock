@@ -248,6 +248,7 @@ async function handleApi(req, res, url) {
           players: [],
           matches: [],
           customTemplates: [],
+          settings: null,
           updatedAt: null,
         });
       }
@@ -259,11 +260,28 @@ async function handleApi(req, res, url) {
       if (!Array.isArray(body.players) || !Array.isArray(body.matches)) {
         return sendJson(res, 400, { error: 'Ungültige Session-Daten' });
       }
+      const allowedThemes = new Set(['system', 'light', 'dark']);
+      const allowedDesigns = new Set(['tabletop', 'studio', 'arcade']);
+      const rawSettings = body.settings && typeof body.settings === 'object' ? body.settings : null;
+      const sanitizedSettings = rawSettings
+        ? {
+            ...(allowedThemes.has(rawSettings.theme) ? { theme: rawSettings.theme } : {}),
+            ...(allowedDesigns.has(rawSettings.designStyle)
+              ? { designStyle: rawSettings.designStyle }
+              : {}),
+            ...(typeof rawSettings.wakeLockEnabled === 'boolean'
+              ? { wakeLockEnabled: rawSettings.wakeLockEnabled }
+              : {}),
+          }
+        : undefined;
       const record = {
         sessionId,
         players: body.players,
         matches: body.matches,
         customTemplates: Array.isArray(body.customTemplates) ? body.customTemplates : [],
+        ...(sanitizedSettings && Object.keys(sanitizedSettings).length > 0
+          ? { settings: sanitizedSettings }
+          : {}),
         updatedAt: new Date().toISOString(),
       };
       await atomicWriteJson(sessionPath, record);

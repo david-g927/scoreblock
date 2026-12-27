@@ -1,24 +1,392 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ==========================================================================
+   SCOREBLOCK DESIGN WORLDS (3 Themes x Light/Dark = 6 Crafted Visual Modes)
+   ========================================================================== */
+
+:root,
+[data-design="tabletop"] {
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --bg-app: #f6f2e9;
+  --bg-pattern: radial-gradient(rgba(120, 102, 74, 0.11) 1px, transparent 1px);
+  --bg-pattern-size: 20px 20px;
+  --bg-surface: #fffdf8;
+  --bg-surface-muted: #efe8da;
+  --bg-surface-hover: #f3ede0;
+  --bg-nav: rgba(255, 253, 248, 0.92);
+
+  --border-subtle: #e5dccb;
+  --border-strong: #cfc2aa;
+
+  --text-primary: #1c1917;
+  --text-secondary: #44403c;
+  --text-muted: #78716c;
+
+  --accent: #166534;
+  --accent-hover: #14532d;
+  --accent-soft: #e3f2e8;
+  --accent-soft-text: #14532d;
+  --accent-fg: #ffffff;
+
+  --gold: #b45309;
+  --gold-soft: #fef3c7;
+  --gold-border: #e5b869;
+
+  --hero-bg: linear-gradient(145deg, #165232 0%, #113e26 100%);
+  --hero-border: rgba(255, 255, 255, 0.12);
+  --hero-fg: #f8f5ec;
+  --hero-muted: #c8dfd0;
+
+  --radius-card: 1.125rem;
+  --radius-button: 0.875rem;
+  --shadow-card: 0 2px 6px rgba(45, 34, 18, 0.05), 0 1px 2px rgba(45, 34, 18, 0.04);
+  --shadow-elevated: 0 12px 28px rgba(45, 34, 18, 0.12), 0 2px 6px rgba(45, 34, 18, 0.06);
+}
+
+[data-design="tabletop"].dark {
+  --bg-app: #0c1612;
+  --bg-pattern: radial-gradient(rgba(167, 219, 186, 0.06) 1px, transparent 1px);
+  --bg-pattern-size: 20px 20px;
+  --bg-surface: #13221c;
+  --bg-surface-muted: #1a2d25;
+  --bg-surface-hover: #1e342b;
+  --bg-nav: rgba(15, 27, 22, 0.92);
+
+  --border-subtle: #233a30;
+  --border-strong: #325245;
+
+  --text-primary: #f5f0e6;
+  --text-secondary: #d4cec2;
+  --text-muted: #93a39a;
+
+  --accent: #22c55e;
+  --accent-hover: #16a34a;
+  --accent-soft: rgba(34, 197, 94, 0.15);
+  --accent-soft-text: #86efac;
+  --accent-fg: #052e16;
+
+  --gold: #f59e0b;
+  --gold-soft: rgba(245, 158, 11, 0.14);
+  --gold-border: rgba(245, 158, 11, 0.4);
+
+  --hero-bg: linear-gradient(145deg, #1b4332 0%, #102a1f 100%);
+  --hero-border: rgba(134, 239, 172, 0.18);
+  --hero-fg: #f5f0e6;
+  --hero-muted: #b7d7c5;
+
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-elevated: 0 16px 36px rgba(0, 0, 0, 0.45);
+}
+
+/* ---------- THEME 2: STUDIO MINIMAL (Crisp Editorial) ---------- */
+[data-design="studio"] {
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --bg-app: #f8f9fb;
+  --bg-pattern: none;
+  --bg-pattern-size: auto;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f1f4f8;
+  --bg-surface-hover: #eef2f6;
+  --bg-nav: rgba(255, 255, 255, 0.9);
+
+  --border-subtle: #e5e9f0;
+  --border-strong: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  --accent: #0f172a;
+  --accent-hover: #1e293b;
+  --accent-soft: #eef2ff;
+  --accent-soft-text: #1d4ed8;
+  --accent-fg: #ffffff;
+
+  --gold: #b45309;
+  --gold-soft: #fffbeb;
+  --gold-border: #fcd34d;
+
+  --hero-bg: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+  --hero-border: rgba(255, 255, 255, 0.08);
+  --hero-fg: #ffffff;
+  --hero-muted: #cbd5e1;
+
+  --radius-card: 0.875rem;
+  --radius-button: 0.75rem;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-elevated: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+[data-design="studio"].dark {
+  --bg-app: #090b10;
+  --bg-pattern: none;
+  --bg-pattern-size: auto;
+  --bg-surface: #12151e;
+  --bg-surface-muted: #1a1f2d;
+  --bg-surface-hover: #212738;
+  --bg-nav: rgba(15, 18, 26, 0.9);
+
+  --border-subtle: #222838;
+  --border-strong: #323b52;
+
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #8b97ad;
+
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-soft-text: #93c5fd;
+  --accent-fg: #ffffff;
+
+  --gold: #f59e0b;
+  --gold-soft: rgba(245, 158, 11, 0.12);
+  --gold-border: rgba(245, 158, 11, 0.35);
+
+  --hero-bg: linear-gradient(145deg, #172554 0%, #0f172a 100%);
+  --hero-border: rgba(147, 197, 253, 0.18);
+  --hero-fg: #f8fafc;
+  --hero-muted: #bfdbfe;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.35);
+  --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- THEME 3: SPIELEABEND ARCADE (Playful & Vibrant) ---------- */
+[data-design="arcade"] {
+  --font-display: 'Fredoka', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --bg-app: #fcf8ff;
+  --bg-pattern: radial-gradient(rgba(225, 29, 72, 0.08) 1.2px, transparent 1.2px);
+  --bg-pattern-size: 24px 24px;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f5eef9;
+  --bg-surface-hover: #efe4f7;
+  --bg-nav: rgba(255, 255, 255, 0.94);
+
+  --border-subtle: #eadcf2;
+  --border-strong: #d5bee3;
+
+  --text-primary: #1e162e;
+  --text-secondary: #483b63;
+  --text-muted: #766791;
+
+  --accent: #e11d48;
+  --accent-hover: #be123c;
+  --accent-soft: #ffe4e6;
+  --accent-soft-text: #be123c;
+  --accent-fg: #ffffff;
+
+  --gold: #d97706;
+  --gold-soft: #fef3c7;
+  --gold-border: #fbbf24;
+
+  --hero-bg: linear-gradient(135deg, #e11d48 0%, #f97316 100%);
+  --hero-border: rgba(255, 255, 255, 0.22);
+  --hero-fg: #ffffff;
+  --hero-muted: #ffedd5;
+
+  --radius-card: 1.5rem;
+  --radius-button: 1rem;
+  --shadow-card: 0 4px 12px rgba(91, 33, 182, 0.06), 0 1px 2px rgba(225, 29, 72, 0.05);
+  --shadow-elevated: 0 14px 32px rgba(225, 29, 72, 0.14);
+}
+
+[data-design="arcade"].dark {
+  --bg-app: #0f0d1c;
+  --bg-pattern: radial-gradient(rgba(251, 113, 133, 0.08) 1.2px, transparent 1.2px);
+  --bg-pattern-size: 24px 24px;
+  --bg-surface: #19162e;
+  --bg-surface-muted: #242040;
+  --bg-surface-hover: #2d2850;
+  --bg-nav: rgba(20, 17, 38, 0.94);
+
+  --border-subtle: #2f2a52;
+  --border-strong: #463f75;
+
+  --text-primary: #faf7ff;
+  --text-secondary: #d7cef0;
+  --text-muted: #9c91bc;
+
+  --accent: #fb7185;
+  --accent-hover: #f43f5e;
+  --accent-soft: rgba(251, 113, 133, 0.16);
+  --accent-soft-text: #fda4af;
+  --accent-fg: #2b0712;
+
+  --gold: #fbbf24;
+  --gold-soft: rgba(251, 191, 36, 0.15);
+  --gold-border: rgba(251, 191, 36, 0.42);
+
+  --hero-bg: linear-gradient(135deg, #be123c 0%, #ea580c 100%);
+  --hero-border: rgba(253, 164, 175, 0.25);
+  --hero-fg: #ffffff;
+  --hero-muted: #fed7aa;
+
+  --shadow-card: 0 4px 14px rgba(0, 0, 0, 0.38);
+  --shadow-elevated: 0 16px 38px rgba(0, 0, 0, 0.55);
+}
+
+/* ==========================================================================
+   BASE & SEMANTIC UTILITIES
+   ========================================================================== */
+
 @layer base {
   html {
+    font-family: var(--font-body);
+    background-color: var(--bg-app);
+    color: var(--text-primary);
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
   }
 
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
   body {
-    overscroll-behavior-y: none;
+    min-height: 100dvh;
+    background-color: var(--bg-app);
+    background-image: var(--bg-pattern);
+    background-size: var(--bg-pattern-size);
+    color: var(--text-primary);
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  h1,
+  h2,
+  .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--accent-soft-text);
+  }
+
+  input,
+  select,
+  textarea {
+    caret-color: var(--accent);
+  }
+
+  select option {
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
   }
 }
 
-/* Smooth horizontal scrolling on mobile score tables */
-.score-table-scroll {
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-score {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.sb-surface {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+.sb-surface-muted {
+  background-color: var(--bg-surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-button);
+}
+
+.sb-btn-primary {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+  border-radius: var(--radius-button);
+  transition: background-color 150ms ease, transform 120ms ease, box-shadow 150ms ease;
+}
+
+.sb-btn-primary:hover:not(:disabled) {
+  background-color: var(--accent-hover);
+}
+
+.sb-btn-primary:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.sb-input {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  border-radius: var(--radius-button);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.sb-input::placeholder {
+  color: var(--text-muted);
+}
+
+.sb-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.sb-header-bar {
+  background-color: var(--bg-nav);
+  border-bottom: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+}
+
+.score-table-scroll {
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@keyframes sb-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sb-modal-panel {
+  animation: sb-sheet-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

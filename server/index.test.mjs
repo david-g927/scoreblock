@@ -43,6 +43,7 @@ describe('ScoreBlock Backend API (sessions & live shares)', () => {
         players: [{ id: 'p1', name: 'Alice', color: '#4f46e5', createdAt: '' }],
         matches: [],
         customTemplates: [],
+        settings: { theme: 'dark', designStyle: 'arcade', wakeLockEnabled: false },
       }),
     });
     expect(putA.status).toBe(200);
@@ -52,6 +53,7 @@ describe('ScoreBlock Backend API (sessions & live shares)', () => {
 
     expect(getA.exists).toBe(true);
     expect(getA.players[0].name).toBe('Alice');
+    expect(getA.settings).toEqual({ theme: 'dark', designStyle: 'arcade', wakeLockEnabled: false });
     expect(getB.exists).toBe(false);
     expect(getB.players).toEqual([]);
   });

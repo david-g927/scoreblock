@@ -229,10 +229,19 @@ export interface Match {
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export type DesignStyle = 'tabletop' | 'studio' | 'arcade';
+
+export interface UserSettings {
+  theme: ThemeMode;
+  designStyle: DesignStyle;
+  wakeLockEnabled: boolean;
+}
+
 export interface AppBackupData {
   version: number;
   exportedAt: string;
   players: PlayerProfile[];
   matches: Match[];
   customTemplates: CustomTemplate[];
+  settings?: Partial<UserSettings>;
 }

@@ -1,6 +1,8 @@
 import {
+  ArrowRight,
   Edit2,
   Eye,
+  Palette,
   Play,
   Plus,
   Search,
@@ -12,7 +14,8 @@ import { useState } from 'react';
 import { BUILT_IN_GAMES } from '../../data/games';
 import { getStandings } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
-import type { CustomTemplate } from '../../types/game';
+import type { CustomTemplate, DesignStyle } from '../../types/game';
+import { GameIcon } from '../common/GameIcon';
 import { TemplateEditorModal } from '../setup/TemplateEditorModal';
 
 interface HomeViewProps {
@@ -21,10 +24,19 @@ interface HomeViewProps {
   onOpenLiveCode: (code: string) => void;
 }
 
+const STYLE_CYCLE: DesignStyle[] = ['tabletop', 'studio', 'arcade'];
+const STYLE_LABELS: Record<DesignStyle, string> = {
+  tabletop: 'Spieltisch',
+  studio: 'Studio',
+  arcade: 'Spieleabend',
+};
+
 export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeViewProps) {
   const matches = useStore((s) => s.matches);
   const customTemplates = useStore((s) => s.customTemplates);
   const deleteTemplate = useStore((s) => s.deleteTemplate);
+  const designStyle = useStore((s) => s.designStyle);
+  const setDesignStyle = useStore((s) => s.setDesignStyle);
 
   const [query, setQuery] = useState('');
   const [liveCodeInput, setLiveCodeInput] = useState('');
@@ -57,59 +69,107 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
     );
   });
 
+  const cycleDesignStyle = () => {
+    const idx = STYLE_CYCLE.indexOf(designStyle);
+    const next = STYLE_CYCLE[(idx + 1) % STYLE_CYCLE.length];
+    setDesignStyle(next);
+  };
+
   return (
-    <div className="space-y-6 p-4">
-      {/* Header */}
-      <header className="flex items-center justify-between pt-1">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-            ScoreBlock
-          </h1>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Dein digitaler Punktezettel am Spieltisch
-          </p>
+    <div className="space-y-7 px-4 py-5">
+      {/* Brand Header */}
+      <header className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex h-11 w-11 items-center justify-center rounded-2xl shadow-sm"
+            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+          >
+            <Table2 className="h-5 w-5" strokeWidth={2.3} />
+          </span>
+          <div>
+            <h1 className="font-display text-2xl font-bold tracking-tight" translate="no">
+              ScoreBlock
+            </h1>
+            <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+              Punktezettel für deinen Spieltisch
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingTpl(undefined);
-            setTplModalOpen(true);
-          }}
-          className="flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 active:scale-95"
-        >
-          <Plus className="h-4 w-4" /> Eigene Vorlage
-        </button>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={cycleDesignStyle}
+            aria-label={`Design wechseln (aktuell ${STYLE_LABELS[designStyle]})`}
+            title={`Design: ${STYLE_LABELS[designStyle]} – tippen zum Wechseln`}
+            className="flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <Palette className="h-4 w-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <span className="hidden sm:inline">{STYLE_LABELS[designStyle]}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingTpl(undefined);
+              setTplModalOpen(true);
+            }}
+            className="sb-btn-primary flex h-10 items-center gap-1.5 px-3.5 text-xs font-bold shadow-xs"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>Vorlage</span>
+          </button>
+        </div>
       </header>
 
       {/* Active Matches Quick Resume */}
       {activeMatches.length > 0 && (
-        <section className="space-y-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Weiterspielen ({activeMatches.length})
+        <section aria-labelledby="resume-heading" className="space-y-2.5">
+          <h2 id="resume-heading" className="font-display text-base font-bold">
+            Laufende Partien ({activeMatches.length})
           </h2>
-          <div className="score-table-scroll flex gap-2.5 overflow-x-auto pb-1">
-            {activeMatches.slice(0, 5).map((m) => {
+          <div className="score-table-scroll flex gap-3 overflow-x-auto pb-1">
+            {activeMatches.slice(0, 6).map((m) => {
               const leader = getStandings(m)[0];
               return (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => onOpenMatch(m.id)}
-                  className="flex min-w-[215px] flex-col justify-between rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-left transition hover:border-indigo-400 active:scale-[0.98] dark:border-indigo-900/60 dark:bg-indigo-950/30"
+                  className="sb-surface flex min-w-[235px] flex-col justify-between p-3.5 text-left transition-transform active:scale-[0.98]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-extrabold text-indigo-950 dark:text-indigo-100">
-                      {m.title}
+                    <div className="flex min-w-0 items-center gap-2">
+                      <GameIcon
+                        gameId={m.gameId}
+                        customColor={m.customTemplate?.color}
+                        size="sm"
+                      />
+                      <span className="truncate text-sm font-bold">{m.title}</span>
+                    </div>
+                    <span
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                      style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-soft-text)' }}
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                     </span>
-                    <Play className="h-4 w-4 shrink-0 fill-indigo-600 text-indigo-600 dark:fill-indigo-400 dark:text-indigo-400" />
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-xs text-indigo-800/80 dark:text-indigo-300/80">
+                  <div
+                    className="mt-3 flex items-center justify-between text-xs"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
                     <span>
-                      {m.players.length} Spieler · R{m.rounds.length}
+                      {m.players.length} Spieler, Runde {m.rounds.length}
                     </span>
                     {leader && (
-                      <span className="truncate font-bold">
-                        1. {leader.player.name} ({leader.total})
+                      <span className="font-score truncate font-bold" style={{ color: 'var(--text-primary)' }}>
+                        {leader.player.name} ({leader.total})
                       </span>
                     )}
                   </div>
@@ -120,26 +180,60 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
         </section>
       )}
 
-      {/* Universal General Table Hero Card */}
+      {/* Hero: Universal Scorepad + Live Spectator Code */}
       <section className="space-y-3">
         <button
           type="button"
           onClick={() => onSelectGame(generalGame.id)}
-          className="group relative flex w-full items-center justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-700 p-5 text-left text-white shadow-lg shadow-indigo-600/20 transition active:scale-[0.99]"
+          className="group relative flex w-full items-center justify-between overflow-hidden border p-5 text-left transition-transform active:scale-[0.99]"
+          style={{
+            background: 'var(--hero-bg)',
+            borderColor: 'var(--hero-border)',
+            borderRadius: 'var(--radius-card)',
+            color: 'var(--hero-fg)',
+            boxShadow: 'var(--shadow-elevated)',
+          }}
         >
-          <div className="relative z-10 max-w-[78%] space-y-1">
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-xs">
-              <Table2 className="h-3 w-3" /> Für jedes Spiel
+          {/* Subtle ruled-scorepad background motif */}
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-4 top-0 h-full w-44 opacity-12"
+            viewBox="0 0 180 140"
+            fill="none"
+          >
+            <line x1="16" y1="30" x2="170" y2="30" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="16" y1="58" x2="170" y2="58" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="16" y1="86" x2="170" y2="86" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="16" y1="114" x2="170" y2="114" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="66" y1="12" x2="66" y2="132" stroke="currentColor" strokeWidth="1.5" />
+            <line x1="118" y1="12" x2="118" y2="132" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+
+          <div className="relative z-10 max-w-[78%] space-y-1.5">
+            <h2 className="font-display text-xl font-bold tracking-tight">
+              {generalGame.name}
+            </h2>
+            <p className="text-sm leading-snug" style={{ color: 'var(--hero-muted)' }}>
+              {generalGame.subtitle}
+            </p>
+            <span className="inline-flex items-center gap-1.5 pt-1 text-xs font-bold">
+              Neuen Block öffnen
+              <ArrowRight
+                className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
             </span>
-            <h2 className="text-lg font-black">{generalGame.name}</h2>
-            <p className="text-xs text-indigo-100">{generalGame.subtitle}</p>
           </div>
-          <div className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20 backdrop-blur-xs transition group-hover:scale-105">
-            <Plus className="h-6 w-6" />
+
+          <div
+            aria-hidden="true"
+            className="relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-xs transition-transform group-hover:scale-105"
+          >
+            <Table2 className="h-6 w-6" />
           </div>
         </button>
 
-        {/* Join Live Share Code */}
+        {/* Live Share Code Bar */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -149,115 +243,137 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
               setLiveCodeInput('');
             }
           }}
-          className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+          className="sb-surface flex items-center gap-2.5 p-2.5"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+          <span
+            aria-hidden="true"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+            style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-soft-text)' }}
+          >
             <Eye className="h-4 w-4" />
-          </div>
+          </span>
+          <label htmlFor="live-code-input" className="sr-only">
+            Live-Spielstand-Code eingeben
+          </label>
           <input
+            id="live-code-input"
+            name="liveCode"
             type="text"
+            autoComplete="off"
+            spellCheck={false}
             maxLength={7}
             value={liveCodeInput}
             onChange={(e) => setLiveCodeInput(e.target.value.toUpperCase())}
-            placeholder="Live-Code eingeben (z.B. K7M9P2)..."
-            className="min-w-0 flex-1 bg-transparent font-mono text-sm font-bold tracking-wider uppercase outline-none placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case placeholder:text-slate-400"
+            placeholder="Live-Code eingeben (z.B. K7M9P2)…"
+            className="font-score min-w-0 flex-1 bg-transparent text-sm font-semibold tracking-wider uppercase outline-none placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case"
+            style={{ color: 'var(--text-primary)' }}
           />
           <button
             type="submit"
             disabled={liveCodeInput.replace(/\s+/g, '').length < 6}
-            className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-35"
+            className="sb-btn-primary shrink-0 px-4 py-2 text-xs font-bold disabled:opacity-40"
           >
             Live ansehen
           </button>
         </form>
       </section>
 
-      {/* Search & Filter */}
-      <div className="space-y-2.5">
+      {/* Search & Category Filter */}
+      <div className="space-y-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2"
+            style={{ color: 'var(--text-muted)' }}
+          />
+          <label htmlFor="game-search" className="sr-only">
+            Spiel suchen
+          </label>
           <input
-            type="text"
+            id="game-search"
+            name="search"
+            type="search"
+            autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Spiel suchen (z.B. Flip 7, Cabo, Wizard, Doko)..."
-            className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-indigo-500 dark:border-slate-800 dark:bg-slate-900"
+            placeholder="Spiel suchen (z.B. Flip 7, Cabo, Wizard, Doppelkopf)…"
+            className="sb-input w-full py-3 pl-10 pr-4 text-sm"
           />
         </div>
 
         <div className="score-table-scroll flex gap-1.5 overflow-x-auto pb-0.5">
           {(
             [
-              ['all', 'Alle'],
+              ['all', 'Alle Spiele'],
               ['karten', 'Kartenspiele'],
               ['stich', 'Stichspiele'],
               ['wuerfel', 'Würfel'],
               ['custom', `Eigene (${customTemplates.length})`],
             ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setFilter(id)}
-              className={`shrink-0 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
-                filter === id
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                  : 'bg-white text-slate-600 border border-slate-200 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          ).map(([id, label]) => {
+            const active = filter === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setFilter(id)}
+                className="shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--accent)' : 'var(--bg-surface)',
+                  borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                  color: active ? 'var(--accent-fg)' : 'var(--text-secondary)',
+                }}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {/* Custom Templates */}
       {(filteredTemplates.length > 0 || filter === 'custom') && (
-        <section className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">
-              <Sparkles className="h-3.5 w-3.5 text-indigo-500" /> Eigene Vorlagen
-            </h2>
-          </div>
+        <section aria-labelledby="templates-heading" className="space-y-3">
+          <h2 id="templates-heading" className="font-display flex items-center gap-2 text-base font-bold">
+            <Sparkles className="h-4 w-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            Eigene Vorlagen
+          </h2>
 
           {filteredTemplates.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center dark:border-slate-800">
-              <p className="text-sm text-slate-500">Noch keine eigene Vorlage angelegt.</p>
+            <div className="sb-surface p-7 text-center">
+              <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+                Du hast noch keine eigene Spielvorlage erstellt.
+              </p>
               <button
                 type="button"
                 onClick={() => {
                   setEditingTpl(undefined);
                   setTplModalOpen(true);
                 }}
-                className="mt-3 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white"
+                className="sb-btn-primary mt-3.5 px-4 py-2.5 text-xs font-bold"
               >
-                Erste Vorlage erstellen
+                Erste Vorlage anlegen
               </button>
             </div>
           ) : (
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               {filteredTemplates.map((tpl) => (
                 <div
                   key={tpl.id}
-                  className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+                  className="sb-surface flex items-center justify-between gap-2 p-3.5"
                 >
                   <button
                     type="button"
                     onClick={() => onSelectGame(`custom:${tpl.id}`, tpl)}
                     className="flex min-w-0 flex-1 items-center gap-3 text-left"
                   >
-                    <span
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-black text-white"
-                      style={{ backgroundColor: tpl.color }}
-                    >
-                      {tpl.name.slice(0, 2).toUpperCase()}
-                    </span>
+                    <GameIcon gameId={`custom:${tpl.id}`} customColor={tpl.color} />
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-extrabold">{tpl.name}</div>
-                      <div className="truncate text-xs text-slate-500 dark:text-slate-400">
+                      <div className="truncate text-sm font-bold">{tpl.name}</div>
+                      <div className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>
                         {tpl.mode === 'categories'
                           ? `Kategorien-Block (${tpl.categories?.length ?? 0})`
-                          : `Rundentabelle · ${tpl.winCondition === 'highest' ? 'Hoch' : 'Niedrig'} gewinnt`}
+                          : `Rundentabelle, ${tpl.winCondition === 'highest' ? 'höchste' : 'niedrigste'} gewinnt`}
                       </div>
                     </div>
                   </button>
@@ -268,18 +384,19 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
                         setEditingTpl(tpl);
                         setTplModalOpen(true);
                       }}
-                      className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
-                      title="Bearbeiten"
+                      aria-label={`Vorlage ${tpl.name} bearbeiten`}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+                      style={{ color: 'var(--text-muted)' }}
                     >
-                      <Edit2 className="h-4 w-4" />
+                      <Edit2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
                       onClick={() => deleteTemplate(tpl.id)}
-                      className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                      title="Löschen"
+                      aria-label={`Vorlage ${tpl.name} löschen`}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-rose-500 transition-colors hover:bg-rose-500/10"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -291,33 +408,41 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
 
       {/* Prebuilt Games Grid */}
       {filteredGames.length > 0 && (
-        <section className="space-y-2.5">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Vorgefertigte Spiele ({filteredGames.length})
-          </h2>
+        <section aria-labelledby="games-heading" className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 id="games-heading" className="font-display text-base font-bold">
+              Vorgefertigte Spielblöcke
+            </h2>
+            <span className="font-score text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+              {filteredGames.length} Spiele
+            </span>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {filteredGames.map((game) => (
               <button
                 key={game.id}
                 type="button"
                 onClick={() => onSelectGame(game.id)}
-                className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-2xs transition hover:border-indigo-300 hover:shadow-md active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-700"
+                className="sb-surface group flex items-start gap-3.5 p-4 text-left transition-transform active:scale-[0.985]"
               >
-                <div
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-sm font-black text-white shadow-sm ${game.accent}`}
-                >
-                  {game.name.slice(0, 2).toUpperCase()}
-                </div>
+                <GameIcon gameId={game.id} size="lg" />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="truncate text-base font-extrabold text-slate-900 dark:text-white">
-                      {game.name}
-                    </h3>
-                    <span className="shrink-0 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <h3 className="truncate text-base font-bold tracking-tight">{game.name}</h3>
+                    <span
+                      className="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: 'var(--bg-surface-muted)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
                       {game.badge}
                     </span>
                   </div>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-slate-500 dark:text-slate-400">
+                  <p
+                    className="mt-1 line-clamp-2 text-xs leading-relaxed"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
                     {game.subtitle}
                   </p>
                 </div>
