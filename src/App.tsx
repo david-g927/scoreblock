@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { ToastHost } from './components/common/Toast';
 import { AppShell, type NavTab } from './components/layout/AppShell';
 import { SessionSyncEffect } from './components/layout/SessionSyncEffect';
 import { ThemeEffect } from './components/layout/ThemeEffect';
@@ -71,9 +73,10 @@ export function App() {
   const hideNav = route.type !== 'tab';
 
   return (
-    <>
+    <ErrorBoundary>
       <ThemeEffect />
       <SessionSyncEffect />
+      <ToastHost />
       <AppShell
         activeTab={activeTab}
         hideNav={hideNav}
@@ -129,7 +132,7 @@ export function App() {
 
         {route.type === 'tab' && route.tab === 'settings' && <SettingsView />}
       </AppShell>
-    </>
+    </ErrorBoundary>
   );
 }
 

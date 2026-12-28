@@ -10,10 +10,36 @@ import type {
   Match,
   MatchPlayer,
   MatchRound,
+  PlayerGroup,
   PlayerProfile,
+  QwixxColor,
+  QwixxPlayerSheet,
+  SevenWondersPlayerSheet,
   ThemeMode,
   UserSettings,
 } from '../types/game';
+
+function emptyQwixxSheet(): QwixxPlayerSheet {
+  return {
+    rows: { red: [], yellow: [], green: [], blue: [] },
+    locks: { red: false, yellow: false, green: false, blue: false },
+    misses: 0,
+  };
+}
+
+function emptySevenWondersSheet(): SevenWondersPlayerSheet {
+  return {
+    military: 0,
+    treasury: 0,
+    wonders: 0,
+    civilian: 0,
+    commercial: 0,
+    guilds: 0,
+    scienceTablet: 0,
+    scienceCompass: 0,
+    scienceGear: 0,
+  };
+}
 
 export function makeId(prefix = 'id'): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
@@ -24,6 +50,7 @@ export function makeId(prefix = 'id'): string {
 
 interface ScoreBlockStore {
   players: PlayerProfile[];
+  playerGroups: PlayerGroup[];
   matches: Match[];
   customTemplates: CustomTemplate[];
   theme: ThemeMode;
@@ -36,6 +63,10 @@ interface ScoreBlockStore {
   addPlayer: (name: string, color?: string) => PlayerProfile;
   updatePlayer: (id: string, patch: Partial<Pick<PlayerProfile, 'name' | 'color'>>) => void;
   deletePlayer: (id: string) => void;
+
+  // Player group actions
+  savePlayerGroup: (group: { id?: string; name: string; playerIds: string[] }) => PlayerGroup;
+  deletePlayerGroup: (id: string) => void;
 
   // Template actions
   saveTemplate: (tpl: Omit<CustomTemplate, 'id' | 'createdAt'> & { id?: string }) => CustomTemplate;
@@ -54,6 +85,9 @@ interface ScoreBlockStore {
   finishMatch: (matchId: string) => void;
   reopenMatch: (matchId: string) => void;
   updateMatchConfig: (matchId: string, patch: Partial<GameConfig>) => void;
+  renameMatch: (matchId: string, title: string) => void;
+  addPlayerToMatch: (matchId: string, player: MatchPlayer) => void;
+  setDealerIndex: (matchId: string, index: number) => void;
   setBockRemaining: (matchId: string, count: number) => void;
   rotateDealer: (matchId: string) => void;
 
@@ -75,6 +109,19 @@ interface ScoreBlockStore {
     value: number | null,
   ) => void;
   setKniffelExtraCount: (matchId: string, playerId: string, count: number) => void;
+
+  // Qwixx operations
+  toggleQwixxNumber: (matchId: string, playerId: string, color: QwixxColor, num: number) => void;
+  toggleQwixxLock: (matchId: string, playerId: string, color: QwixxColor) => void;
+  setQwixxMisses: (matchId: string, playerId: string, misses: number) => void;
+
+  // 7 Wonders operations
+  setSevenWondersField: (
+    matchId: string,
+    playerId: string,
+    field: keyof SevenWondersPlayerSheet,
+    value: number,
+  ) => void;
 
   // Category template operations
   setCategoryScore: (
@@ -98,6 +145,7 @@ export const useStore = create<ScoreBlockStore>()(
   persist(
     (set, get) => ({
       players: [],
+      playerGroups: [],
       matches: [],
       customTemplates: [],
       theme: 'system',
@@ -132,6 +180,32 @@ export const useStore = create<ScoreBlockStore>()(
       deletePlayer: (id) => {
         set((s) => ({
           players: s.players.filter((p) => p.id !== id),
+          playerGroups: s.playerGroups.map((g) => ({
+            ...g,
+            playerIds: g.playerIds.filter((pid) => pid !== id),
+          })),
+        }));
+      },
+
+      savePlayerGroup: ({ id, name, playerIds }) => {
+        const existing = id ? get().playerGroups.find((g) => g.id === id) : undefined;
+        const saved: PlayerGroup = {
+          id: existing?.id ?? makeId('grp'),
+          name: name.trim(),
+          playerIds,
+          createdAt: existing?.createdAt ?? new Date().toISOString(),
+        };
+        set((s) => ({
+          playerGroups: existing
+            ? s.playerGroups.map((g) => (g.id === saved.id ? saved : g))
+            : [saved, ...s.playerGroups],
+        }));
+        return saved;
+      },
+
+      deletePlayerGroup: (id) => {
+        set((s) => ({
+          playerGroups: s.playerGroups.filter((g) => g.id !== id),
         }));
       },
 
@@ -162,6 +236,14 @@ export const useStore = create<ScoreBlockStore>()(
           gameId === 'kniffel'
             ? Object.fromEntries(players.map((p) => [p.id, { fields: {}, extraKniffels: 0 }]))
             : undefined;
+        const qwixxState =
+          gameId === 'qwixx'
+            ? Object.fromEntries(players.map((p) => [p.id, emptyQwixxSheet()]))
+            : undefined;
+        const sevenWondersState =
+          gameId === 'sevenwonders'
+            ? Object.fromEntries(players.map((p) => [p.id, emptySevenWondersSheet()]))
+            : undefined;
         const categoryScores =
           customTemplate?.mode === 'categories'
             ? Object.fromEntries(
@@ -185,6 +267,8 @@ export const useStore = create<ScoreBlockStore>()(
           config,
           rounds: [],
           kniffelState,
+          qwixxState,
+          sevenWondersState,
           categoryScores,
           bockRemaining: 0,
         };
@@ -221,6 +305,57 @@ export const useStore = create<ScoreBlockStore>()(
         set((s) => ({
           matches: s.matches.map((m) =>
             m.id === matchId ? { ...m, config: { ...m.config, ...patch }, updatedAt: now } : m,
+          ),
+        }));
+      },
+
+      renameMatch: (matchId, title) => {
+        const trimmed = title.trim();
+        if (!trimmed) return;
+        const now = new Date().toISOString();
+        set((s) => ({
+          matches: s.matches.map((m) =>
+            m.id === matchId ? { ...m, title: trimmed, updatedAt: now } : m,
+          ),
+        }));
+      },
+
+      addPlayerToMatch: (matchId, player) => {
+        const now = new Date().toISOString();
+        set((s) => ({
+          matches: s.matches.map((m) => {
+            if (m.id !== matchId || m.players.some((p) => p.id === player.id)) return m;
+            return {
+              ...m,
+              players: [...m.players, player],
+              kniffelState: m.kniffelState
+                ? { ...m.kniffelState, [player.id]: { fields: {}, extraKniffels: 0 } }
+                : undefined,
+              qwixxState: m.qwixxState
+                ? { ...m.qwixxState, [player.id]: emptyQwixxSheet() }
+                : undefined,
+              sevenWondersState: m.sevenWondersState
+                ? { ...m.sevenWondersState, [player.id]: emptySevenWondersSheet() }
+                : undefined,
+              updatedAt: now,
+            };
+          }),
+        }));
+      },
+
+      setDealerIndex: (matchId, index) => {
+        const now = new Date().toISOString();
+        set((s) => ({
+          matches: s.matches.map((m) =>
+            m.id === matchId
+              ? {
+                  ...m,
+                  dealerIndex:
+                    ((index % Math.max(1, m.players.length)) + Math.max(1, m.players.length)) %
+                    Math.max(1, m.players.length),
+                  updatedAt: now,
+                }
+              : m,
           ),
         }));
       },
@@ -366,6 +501,97 @@ export const useStore = create<ScoreBlockStore>()(
         }));
       },
 
+      toggleQwixxNumber: (matchId, playerId, color, num) => {
+        const now = new Date().toISOString();
+        set((s) => ({
+          matches: s.matches.map((m) => {
+            if (m.id !== matchId) return m;
+            const prevState = m.qwixxState ?? {};
+            const prevSheet = prevState[playerId] ?? emptyQwixxSheet();
+            const curRow = prevSheet.rows[color] ?? [];
+            const exists = curRow.includes(num);
+            const nextRow = exists ? curRow.filter((n) => n !== num) : [...curRow, num];
+            return {
+              ...m,
+              qwixxState: {
+                ...prevState,
+                [playerId]: {
+                  ...prevSheet,
+                  rows: { ...prevSheet.rows, [color]: nextRow },
+                },
+              },
+              updatedAt: now,
+            };
+          }),
+        }));
+      },
+
+      toggleQwixxLock: (matchId, playerId, color) => {
+        const now = new Date().toISOString();
+        set((s) => ({
+          matches: s.matches.map((m) => {
+            if (m.id !== matchId) return m;
+            const prevState = m.qwixxState ?? {};
+            const prevSheet = prevState[playerId] ?? emptyQwixxSheet();
+            return {
+              ...m,
+              qwixxState: {
+                ...prevState,
+                [playerId]: {
+                  ...prevSheet,
+                  locks: { ...prevSheet.locks, [color]: !prevSheet.locks[color] },
+                },
+              },
+              updatedAt: now,
+            };
+          }),
+        }));
+      },
+
+      setQwixxMisses: (matchId, playerId, misses) => {
+        const now = new Date().toISOString();
+        set((s) => ({
+          matches: s.matches.map((m) => {
+            if (m.id !== matchId) return m;
+            const prevState = m.qwixxState ?? {};
+            const prevSheet = prevState[playerId] ?? emptyQwixxSheet();
+            return {
+              ...m,
+              qwixxState: {
+                ...prevState,
+                [playerId]: {
+                  ...prevSheet,
+                  misses: Math.max(0, Math.min(4, misses)),
+                },
+              },
+              updatedAt: now,
+            };
+          }),
+        }));
+      },
+
+      setSevenWondersField: (matchId, playerId, field, value) => {
+        const now = new Date().toISOString();
+        set((s) => ({
+          matches: s.matches.map((m) => {
+            if (m.id !== matchId) return m;
+            const prevState = m.sevenWondersState ?? {};
+            const prevSheet = prevState[playerId] ?? emptySevenWondersSheet();
+            return {
+              ...m,
+              sevenWondersState: {
+                ...prevState,
+                [playerId]: {
+                  ...prevSheet,
+                  [field]: field.startsWith('science') ? Math.max(0, value) : value,
+                },
+              },
+              updatedAt: now,
+            };
+          }),
+        }));
+      },
+
       setCategoryScore: (matchId, categoryId, playerId, value) => {
         const now = new Date().toISOString();
         set((s) => ({
@@ -407,6 +633,7 @@ export const useStore = create<ScoreBlockStore>()(
           version: 1,
           exportedAt: new Date().toISOString(),
           players: state.players,
+          playerGroups: state.playerGroups,
           matches: state.matches,
           customTemplates: state.customTemplates,
           settings: {
@@ -430,6 +657,7 @@ export const useStore = create<ScoreBlockStore>()(
         if (mode === 'replace') {
           set((s) => ({
             players: data.players,
+            playerGroups: Array.isArray(data.playerGroups) ? data.playerGroups : [],
             matches: data.matches,
             customTemplates: Array.isArray(data.customTemplates) ? data.customTemplates : [],
             theme: settingsPatch.theme ?? s.theme,
@@ -448,6 +676,7 @@ export const useStore = create<ScoreBlockStore>()(
           };
           return {
             players: mergeById(s.players, data.players),
+            playerGroups: mergeById(s.playerGroups, data.playerGroups ?? []),
             matches: mergeById(s.matches, data.matches).sort(
               (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
             ),
@@ -460,13 +689,14 @@ export const useStore = create<ScoreBlockStore>()(
       },
 
       resetAllData: () => {
-        set({ players: [], matches: [], customTemplates: [] });
+        set({ players: [], playerGroups: [], matches: [], customTemplates: [] });
       },
     }),
     {
       name: 'scoreblock-storage-v1',
       partialize: (state) => ({
         players: state.players,
+        playerGroups: state.playerGroups,
         matches: state.matches,
         customTemplates: state.customTemplates,
         theme: state.theme,

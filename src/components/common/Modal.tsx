@@ -69,7 +69,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide }
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="tracker-shell flex-1 overflow-y-auto px-5 py-4">{children}</div>
 
         {footer && (
           <div

@@ -13,7 +13,10 @@ import { Flip7Tracker } from '../trackers/Flip7Tracker';
 import { GeneralTracker } from '../trackers/GeneralTracker';
 import { KniffelTracker } from '../trackers/KniffelTracker';
 import { Phase10Tracker } from '../trackers/Phase10Tracker';
+import { QwixxTracker } from '../trackers/QwixxTracker';
 import { RommeTracker } from '../trackers/RommeTracker';
+import { SechsNimmtTracker } from '../trackers/SechsNimmtTracker';
+import { SevenWondersTracker } from '../trackers/SevenWondersTracker';
 import { SkatTracker } from '../trackers/SkatTracker';
 import { SkipBoTracker } from '../trackers/SkipBoTracker';
 import { SkyjoTracker } from '../trackers/SkyjoTracker';
@@ -138,6 +141,12 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
         return <SkipBoTracker match={ro} />;
       case 'blitz31':
         return <Blitz31Tracker match={ro} />;
+      case 'qwixx':
+        return <QwixxTracker match={ro} />;
+      case 'sechsnimmt':
+        return <SechsNimmtTracker match={ro} />;
+      case 'sevenwonders':
+        return <SevenWondersTracker match={ro} />;
       default:
         return <GeneralTracker match={ro} />;
     }
@@ -146,7 +155,9 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
   const standings = match ? getStandings(match) : [];
   const winner = standings[0];
   const supportsChart =
-    match && match.gameId !== 'kniffel' && match.customTemplate?.mode !== 'categories';
+    match &&
+    !['kniffel', 'qwixx', 'sevenwonders'].includes(match.gameId) &&
+    match.customTemplate?.mode !== 'categories';
 
   return (
     <div className="min-h-dvh pb-10">
@@ -275,7 +286,7 @@ export function LiveShareView({ code, onExit }: LiveShareViewProps) {
 
             <ScoreboardHeader match={match} />
 
-            {renderReadOnlyBoard(match)}
+            <div className="tracker-shell">{renderReadOnlyBoard(match)}</div>
 
             {supportsChart && match.rounds.length > 0 && (
               <section className="space-y-2.5 pt-2">

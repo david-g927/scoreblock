@@ -246,6 +246,7 @@ async function handleApi(req, res, url) {
           exists: false,
           sessionId,
           players: [],
+          playerGroups: [],
           matches: [],
           customTemplates: [],
           settings: null,
@@ -277,6 +278,7 @@ async function handleApi(req, res, url) {
       const record = {
         sessionId,
         players: body.players,
+        playerGroups: Array.isArray(body.playerGroups) ? body.playerGroups : [],
         matches: body.matches,
         customTemplates: Array.isArray(body.customTemplates) ? body.customTemplates : [],
         ...(sanitizedSettings && Object.keys(sanitizedSettings).length > 0

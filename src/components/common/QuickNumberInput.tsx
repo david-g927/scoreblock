@@ -48,8 +48,14 @@ export function QuickNumberInput({
           <button
             type="button"
             onClick={() => commitValue(-(evaluated ?? value))}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-sm font-bold text-slate-700 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            aria-label="Vorzeichen wechseln"
             title="Vorzeichen wechseln"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border text-sm font-bold transition-transform active:scale-95"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
           >
             +/−
           </button>
@@ -58,6 +64,7 @@ export function QuickNumberInput({
           <input
             type="text"
             inputMode="text"
+            aria-label="Punkte eingeben"
             value={displayed}
             placeholder={placeholder}
             onFocus={() => {
@@ -83,13 +90,16 @@ export function QuickNumberInput({
                 setEditingText(false);
               }
             }}
-            className={`w-full rounded-xl border border-slate-200 bg-white px-3.5 text-right font-bold tabular-nums text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-white ${
+            className={`sb-input font-score w-full px-3.5 text-right font-bold ${
               compact ? 'h-10 text-base' : 'h-11 text-lg'
             }`}
           />
           {isExpression && evaluated !== null && (
-            <span className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-              <Calculator className="h-3 w-3" />= {evaluated}
+            <span
+              className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md px-1.5 py-0.5 font-score text-xs font-semibold"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-soft-text)' }}
+            >
+              <Calculator className="h-3 w-3" aria-hidden="true" />= {evaluated}
             </span>
           )}
         </div>
@@ -97,24 +107,30 @@ export function QuickNumberInput({
 
       {quickButtons.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {quickButtons.map((btn) => (
-            <button
-              key={btn.id}
-              type="button"
-              onClick={() => applyButton(btn)}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition active:scale-95 ${
-                btn.op === 'mul'
-                  ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/40 dark:text-amber-300'
-                  : btn.op === 'set'
-                    ? 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300'
-                    : btn.value < 0
-                      ? 'bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-900/40 dark:text-rose-300'
-                      : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/40 dark:text-indigo-300'
-              }`}
-            >
-              {btn.label}
-            </button>
-          ))}
+          {quickButtons.map((btn) => {
+            const isMul = btn.op === 'mul';
+            const isSet = btn.op === 'set';
+            const isNeg = btn.op === 'add' && btn.value < 0;
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => applyButton(btn)}
+                className="font-score rounded-lg px-2.5 py-1.5 text-xs font-bold transition-transform active:scale-95"
+                style={
+                  isMul
+                    ? { backgroundColor: 'var(--gold-soft)', color: 'var(--gold)' }
+                    : isSet
+                      ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)', border: '1px solid var(--border-subtle)' }
+                      : isNeg
+                        ? { backgroundColor: 'rgba(225, 29, 72, 0.12)', color: '#e11d48' }
+                        : { backgroundColor: 'var(--accent-soft)', color: 'var(--accent-soft-text)' }
+                }
+              >
+                {btn.label}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

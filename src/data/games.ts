@@ -253,6 +253,50 @@ export const BUILT_IN_GAMES: GameDefinition[] = [
       showDealer: true,
     },
   },
+  {
+    id: 'qwixx',
+    name: 'Qwixx',
+    subtitle: 'Digitaler 4-Farben-Ankreuzblock mit Dreieckszahlen & Fehlwürfen',
+    category: 'wuerfel',
+    minPlayers: 1,
+    maxPlayers: 6,
+    defaultPlayers: 4,
+    accent: 'from-rose-600 to-amber-500',
+    badge: 'Ankreuzblock',
+    defaultConfig: {
+      winCondition: 'highest',
+    },
+  },
+  {
+    id: 'sechsnimmt',
+    name: '6 nimmt!',
+    subtitle: 'Hornochsen zählen (+1/+2/+3/+5/+7), Ziel 66 – niedrigste gewinnt',
+    category: 'karten',
+    minPlayers: 2,
+    maxPlayers: 10,
+    defaultPlayers: 4,
+    accent: 'from-orange-500 to-red-600',
+    badge: 'Ziel 66',
+    defaultConfig: {
+      winCondition: 'lowest',
+      targetScore: 66,
+      showDealer: true,
+    },
+  },
+  {
+    id: 'sevenwonders',
+    name: '7 Wonders',
+    subtitle: 'Endwertungs-Block mit automatischem Wissenschafts-Rechner',
+    category: 'allgemein',
+    minPlayers: 2,
+    maxPlayers: 7,
+    defaultPlayers: 4,
+    accent: 'from-amber-600 to-stone-700',
+    badge: 'Endwertung',
+    defaultConfig: {
+      winCondition: 'highest',
+    },
+  },
 ];
 
 export function getBuiltInGame(id: string): GameDefinition | undefined {

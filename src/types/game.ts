@@ -11,7 +11,10 @@ export type BuiltInGameId =
   | 'doppelkopf'
   | 'skat'
   | 'skipbo'
-  | 'blitz31';
+  | 'blitz31'
+  | 'qwixx'
+  | 'sechsnimmt'
+  | 'sevenwonders';
 
 export type WinCondition = 'highest' | 'lowest';
 
@@ -46,6 +49,13 @@ export interface PlayerProfile {
   id: string;
   name: string;
   color: string;
+  createdAt: string;
+}
+
+export interface PlayerGroup {
+  id: string;
+  name: string;
+  playerIds: string[];
   createdAt: string;
 }
 
@@ -209,6 +219,27 @@ export interface KniffelPlayerSheet {
   extraKniffels: number; // count of additional Kniffels
 }
 
+export type QwixxColor = 'red' | 'yellow' | 'green' | 'blue';
+
+export interface QwixxPlayerSheet {
+  rows: Record<QwixxColor, number[]>; // checked numbers per row
+  locks: Record<QwixxColor, boolean>; // bonus lock cross per row
+  misses: number; // 0..4 (-5 each)
+}
+
+export interface SevenWondersPlayerSheet {
+  military: number;
+  treasury: number;
+  wonders: number;
+  civilian: number;
+  commercial: number;
+  guilds: number;
+  // Science symbols: auto-calculated as a^2 + b^2 + c^2 + min(a,b,c)*7
+  scienceTablet: number;
+  scienceCompass: number;
+  scienceGear: number;
+}
+
 export interface Match {
   id: string;
   gameId: string; // BuiltInGameId or `custom:${templateId}`
@@ -223,6 +254,8 @@ export interface Match {
   config: GameConfig;
   rounds: MatchRound[];
   kniffelState?: Record<string, KniffelPlayerSheet>;
+  qwixxState?: Record<string, QwixxPlayerSheet>;
+  sevenWondersState?: Record<string, SevenWondersPlayerSheet>;
   categoryScores?: Record<string, Record<string, number | null>>;
   bockRemaining?: number; // for Doppelkopf ongoing bock rounds counter
 }
@@ -241,6 +274,7 @@ export interface AppBackupData {
   version: number;
   exportedAt: string;
   players: PlayerProfile[];
+  playerGroups?: PlayerGroup[];
   matches: Match[];
   customTemplates: CustomTemplate[];
   settings?: Partial<UserSettings>;

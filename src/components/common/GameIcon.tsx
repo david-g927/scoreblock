@@ -1,5 +1,6 @@
 import {
   ArrowUpRight,
+  CheckSquare,
   Club,
   Compass,
   Crown,
@@ -7,6 +8,7 @@ import {
   Flame,
   Grid3x3,
   Heart,
+  Landmark,
   Layers,
   ListOrdered,
   Repeat2,
@@ -37,6 +39,9 @@ const GAME_VISUALS: Record<BuiltInGameId, GameVisualMeta> = {
   skat: { icon: Club, bg: '#0e7490', fg: '#ffffff' },
   skipbo: { icon: ArrowUpRight, bg: '#2563eb', fg: '#ffffff' },
   blitz31: { icon: Heart, bg: '#be185d', fg: '#ffffff' },
+  qwixx: { icon: CheckSquare, bg: '#e11d48', fg: '#ffffff' },
+  sechsnimmt: { icon: Flame, bg: '#ea580c', fg: '#ffffff' },
+  sevenwonders: { icon: Landmark, bg: '#92400e', fg: '#ffffff' },
 };
 
 interface GameIconProps {

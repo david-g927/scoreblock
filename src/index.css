@@ -358,6 +358,38 @@
   backdrop-filter: blur(14px);
 }
 
+/* Harmonize table & card utility overrides inside trackers with active Design World */
+[data-design] .tracker-shell .bg-white,
+[data-design].dark .tracker-shell .dark\:bg-slate-900 {
+  background-color: var(--bg-surface);
+}
+
+[data-design] .tracker-shell .bg-slate-50,
+[data-design] .tracker-shell .bg-slate-50\/70,
+[data-design] .tracker-shell .bg-slate-50\/90,
+[data-design].dark .tracker-shell .dark\:bg-slate-950,
+[data-design].dark .tracker-shell .dark\:bg-slate-950\/50,
+[data-design].dark .tracker-shell .dark\:bg-slate-950\/60,
+[data-design].dark .tracker-shell .dark\:bg-slate-950\/80 {
+  background-color: var(--bg-surface-muted);
+}
+
+[data-design] .tracker-shell .border-slate-200,
+[data-design] .tracker-shell .border-slate-100,
+[data-design].dark .tracker-shell .dark\:border-slate-800,
+[data-design].dark .tracker-shell .dark\:border-slate-700 {
+  border-color: var(--border-subtle);
+}
+
+[data-design] .tracker-shell .divide-slate-100 > :not(:last-child),
+[data-design].dark .tracker-shell .dark\:divide-slate-800 > :not(:last-child) {
+  border-color: var(--border-subtle);
+}
+
+[data-design] .tracker-shell table {
+  font-variant-numeric: tabular-nums;
+}
+
 .score-table-scroll {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;

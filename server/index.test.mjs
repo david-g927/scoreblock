@@ -41,6 +41,7 @@ describe('ScoreBlock Backend API (sessions & live shares)', () => {
       headers: { 'Content-Type': 'application/json', 'X-Session-Id': sidA },
       body: JSON.stringify({
         players: [{ id: 'p1', name: 'Alice', color: '#4f46e5', createdAt: '' }],
+        playerGroups: [{ id: 'grp_1', name: 'WG-Abend', playerIds: ['p1'], createdAt: '' }],
         matches: [],
         customTemplates: [],
         settings: { theme: 'dark', designStyle: 'arcade', wakeLockEnabled: false },
@@ -53,6 +54,7 @@ describe('ScoreBlock Backend API (sessions & live shares)', () => {
 
     expect(getA.exists).toBe(true);
     expect(getA.players[0].name).toBe('Alice');
+    expect(getA.playerGroups[0].name).toBe('WG-Abend');
     expect(getA.settings).toEqual({ theme: 'dark', designStyle: 'arcade', wakeLockEnabled: false });
     expect(getB.exists).toBe(false);
     expect(getB.players).toEqual([]);

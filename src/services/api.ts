@@ -1,4 +1,12 @@
-import type { CustomTemplate, DesignStyle, Match, PlayerProfile, ThemeMode, UserSettings } from '../types/game';
+import type {
+  CustomTemplate,
+  DesignStyle,
+  Match,
+  PlayerGroup,
+  PlayerProfile,
+  ThemeMode,
+  UserSettings,
+} from '../types/game';
 
 const SESSION_STORAGE_KEY = 'scoreblock-browser-session-id';
 const SESSION_COOKIE_NAME = 'scoreblock_session_id';
@@ -130,6 +138,7 @@ export interface ServerSessionPayload {
   exists?: boolean;
   sessionId?: string;
   players: PlayerProfile[];
+  playerGroups?: PlayerGroup[];
   matches: Match[];
   customTemplates: CustomTemplate[];
   settings?: Partial<UserSettings>;
@@ -155,7 +164,10 @@ export async function fetchServerSession(
 }
 
 export async function saveServerSession(
-  payload: Pick<ServerSessionPayload, 'players' | 'matches' | 'customTemplates' | 'settings'>,
+  payload: Pick<
+    ServerSessionPayload,
+    'players' | 'playerGroups' | 'matches' | 'customTemplates' | 'settings'
+  >,
   sessionId = getBrowserSessionId(),
 ): Promise<boolean> {
   try {

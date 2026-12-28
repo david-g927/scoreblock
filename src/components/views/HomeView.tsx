@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  Dices,
   Edit2,
   Eye,
   Palette,
@@ -16,6 +17,7 @@ import { getStandings } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { CustomTemplate, DesignStyle } from '../../types/game';
 import { GameIcon } from '../common/GameIcon';
+import { TableToolsModal } from '../common/TableToolsModal';
 import { TemplateEditorModal } from '../setup/TemplateEditorModal';
 
 interface HomeViewProps {
@@ -42,6 +44,7 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
   const [liveCodeInput, setLiveCodeInput] = useState('');
   const [filter, setFilter] = useState<'all' | 'karten' | 'stich' | 'wuerfel' | 'custom'>('all');
   const [tplModalOpen, setTplModalOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [editingTpl, setEditingTpl] = useState<CustomTemplate | undefined>(undefined);
 
   const activeMatches = matches.filter((m) => m.status === 'active');
@@ -97,7 +100,22 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setToolsOpen(true)}
+            aria-label="Spieltisch-Werkzeuge öffnen (Würfel, Timer, Münze)"
+            title="Würfel, Timer & Münze"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border transition-colors"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <Dices className="h-4 w-4" aria-hidden="true" />
+          </button>
+
           <button
             type="button"
             onClick={cycleDesignStyle}
@@ -458,6 +476,8 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
         initial={editingTpl}
         onClose={() => setTplModalOpen(false)}
       />
+
+      <TableToolsModal open={toolsOpen} onClose={() => setToolsOpen(false)} />
     </div>
   );
 }

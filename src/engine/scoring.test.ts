@@ -7,6 +7,9 @@ import {
   calcDoppelkopfRoundScores,
   calcFlip7PlayerScore,
   calcKniffelSummary,
+  calcQwixxSummary,
+  calcSevenWondersScience,
+  calcSevenWondersTotal,
   calcSkatGameValue,
   calcSkipBoRoundScores,
   calcSkyjoRoundScores,
@@ -14,6 +17,7 @@ import {
   getStandings,
   shouldSkyjoDoubleOpener,
 } from './scoring';
+import { formatMatchSummaryText } from './summary';
 
 const players: MatchPlayer[] = [
   { id: 'p1', name: 'Anna', color: '#4f46e5' },
@@ -217,5 +221,61 @@ describe('Skip-Bo & 31/Blitz', () => {
     expect(st.p1.status).toBe('out');
     expect(st.p2.status).toBe('alive');
     expect(getStandings(match)[0].player.id).toBe('p2');
+  });
+});
+
+describe('Qwixx & 7 Wonders & Summary export', () => {
+  it('calculates Qwixx triangle scores, lock bonus and misses', () => {
+    const res = calcQwixxSummary({
+      rows: {
+        red: [2, 4, 6, 8, 10, 12], // 6 + 1 lock = 7 -> 28
+        yellow: [3, 5], // 2 -> 3
+        green: [],
+        blue: [11], // 1 -> 1
+      },
+      locks: { red: true, yellow: false, green: false, blue: false },
+      misses: 2, // -10
+    });
+    expect(res.rowPoints.red).toBe(28);
+    expect(res.rowPoints.yellow).toBe(3);
+    expect(res.missPenalty).toBe(10);
+    expect(res.total).toBe(22); // 28 + 3 + 1 - 10
+  });
+
+  it('calculates 7 Wonders science formula and grand total', () => {
+    expect(calcSevenWondersScience(2, 2, 1)).toBe(4 + 4 + 1 + 7); // 16
+    const res = calcSevenWondersTotal({
+      military: 6,
+      treasury: 3,
+      wonders: 10,
+      civilian: 12,
+      commercial: 4,
+      guilds: 7,
+      scienceTablet: 2,
+      scienceCompass: 2,
+      scienceGear: 1,
+    });
+    expect(res.science).toBe(16);
+    expect(res.total).toBe(58);
+  });
+
+  it('formats a readable WhatsApp summary text', () => {
+    const match: Match = {
+      id: 'm_sum',
+      gameId: 'wizard',
+      title: 'Wizard Abend',
+      players: players.slice(0, 2),
+      status: 'finished',
+      createdAt: '2026-12-28T00:00:00Z',
+      updatedAt: '2026-12-28T00:00:00Z',
+      finishedAt: '2026-12-28T00:00:00Z',
+      dealerIndex: 0,
+      config: { winCondition: 'highest' },
+      rounds: [{ id: 'r1', roundNumber: 1, scores: { p1: 50, p2: 20 }, timestamp: '' }],
+    };
+    const txt = formatMatchSummaryText(match);
+    expect(txt).toContain('Wizard Abend');
+    expect(txt).toContain('1. Anna: 50 Pkt.');
+    expect(txt).toContain('2. Ben: 20 Pkt.');
   });
 });

@@ -1,9 +1,10 @@
-import { ArrowDown, ArrowLeft, ArrowUp, Play, Plus, SlidersHorizontal, Trash2, UserPlus } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, BookmarkPlus, Play, Plus, SlidersHorizontal, Trash2, UserPlus, Users } from 'lucide-react';
 import { useState } from 'react';
 import { DEFAULT_QUICK_BUTTONS, getBuiltInGame, PLAYER_COLORS } from '../../data/games';
 import { useStore } from '../../store/useStore';
 import type { CustomTemplate, GameConfig, MatchPlayer } from '../../types/game';
 import { PlayerAvatar } from '../common/PlayerAvatar';
+import { useToast } from '../../store/useToast';
 
 interface MatchSetupViewProps {
   gameId: string;
@@ -19,8 +20,11 @@ export function MatchSetupView({
   onStartMatch,
 }: MatchSetupViewProps) {
   const savedPlayers = useStore((s) => s.players);
+  const playerGroups = useStore((s) => s.playerGroups);
   const addPlayer = useStore((s) => s.addPlayer);
+  const savePlayerGroup = useStore((s) => s.savePlayerGroup);
   const createMatch = useStore((s) => s.createMatch);
+  const showToast = useToast((s) => s.show);
 
   const builtIn = getBuiltInGame(gameId);
   const minPlayers = builtIn?.minPlayers ?? 1;
@@ -28,6 +32,8 @@ export function MatchSetupView({
   const defaultTitle = customTemplate?.name ?? builtIn?.name ?? 'Neues Spiel';
 
   const [title, setTitle] = useState(defaultTitle);
+  const [groupNameInput, setGroupNameInput] = useState('');
+  const [showSaveGroup, setShowSaveGroup] = useState(false);
   const [selectedPlayers, setSelectedPlayers] = useState<MatchPlayer[]>(() => {
     const count = Math.min(savedPlayers.length, builtIn?.defaultPlayers ?? 4);
     return savedPlayers.slice(0, count).map((p) => ({
@@ -180,6 +186,45 @@ export function MatchSetupView({
             </button>
           </form>
 
+          {/* Saved Player Groups (1-Tap Load) */}
+          {playerGroups.length > 0 && (
+            <div>
+              <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                <Users className="h-3.5 w-3.5" aria-hidden="true" /> Gespeicherte Spielgruppen:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {playerGroups.map((grp) => {
+                  const members = grp.playerIds
+                    .map((id) => savedPlayers.find((p) => p.id === id))
+                    .filter((p): p is NonNullable<typeof p> => Boolean(p))
+                    .slice(0, maxPlayers);
+                  if (members.length === 0) return null;
+                  return (
+                    <button
+                      key={grp.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedPlayers(
+                          members.map((m) => ({ id: m.id, name: m.name, color: m.color })),
+                        );
+                        showToast(`Gruppe „${grp.name}“ geladen (${members.length} Spieler)`);
+                      }}
+                      className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors"
+                      style={{
+                        backgroundColor: 'var(--accent-soft)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--accent-soft-text)',
+                      }}
+                    >
+                      <Users className="h-3 w-3" aria-hidden="true" />
+                      {grp.name} ({members.length})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Saved player chips */}
           {savedPlayers.length > 0 && (
             <div>
@@ -215,9 +260,48 @@ export function MatchSetupView({
           {/* Selected seating order */}
           {selectedPlayers.length > 0 && (
             <div className="space-y-1.5 pt-1">
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Sitzreihenfolge (1. = erster Geber):
-              </p>
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Sitzreihenfolge (1. = erster Geber):
+                </p>
+                {selectedPlayers.length >= 2 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSaveGroup((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs font-bold"
+                    style={{ color: 'var(--accent-soft-text)' }}
+                  >
+                    <BookmarkPlus className="h-3.5 w-3.5" aria-hidden="true" /> Als Gruppe speichern
+                  </button>
+                )}
+              </div>
+              {showSaveGroup && (
+                <div className="flex gap-1.5 pb-1">
+                  <input
+                    type="text"
+                    value={groupNameInput}
+                    onChange={(e) => setGroupNameInput(e.target.value)}
+                    placeholder="Gruppenname (z.B. Familie, WG)…"
+                    className="sb-input flex-1 px-3 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={!groupNameInput.trim()}
+                    onClick={() => {
+                      savePlayerGroup({
+                        name: groupNameInput.trim(),
+                        playerIds: selectedPlayers.map((p) => p.id),
+                      });
+                      showToast(`Spielgruppe „${groupNameInput.trim()}“ gespeichert!`);
+                      setGroupNameInput('');
+                      setShowSaveGroup(false);
+                    }}
+                    className="sb-btn-primary px-3 py-1.5 text-xs font-bold disabled:opacity-40"
+                  >
+                    Speichern
+                  </button>
+                </div>
+              )}
               {selectedPlayers.map((p, idx) => (
                 <div
                   key={p.id}
@@ -305,7 +389,7 @@ export function MatchSetupView({
           )}
 
           {/* Target score for applicable games */}
-          {(['general', 'flip7', 'cabo', 'skyjo', 'uno', 'romme', 'skipbo'].includes(gameId) ||
+          {(['general', 'flip7', 'cabo', 'skyjo', 'uno', 'romme', 'skipbo', 'sechsnimmt'].includes(gameId) ||
             customTemplate?.mode === 'rounds') && (
             <div className="flex items-center justify-between gap-3">
               <label className="text-sm text-slate-700 dark:text-slate-300">
@@ -570,7 +654,8 @@ export function MatchSetupView({
           )}
 
           {/* Dealer indicator toggle */}
-          {gameId !== 'kniffel' && customTemplate?.mode !== 'categories' && (
+          {!['kniffel', 'qwixx', 'sevenwonders'].includes(gameId) &&
+            customTemplate?.mode !== 'categories' && (
             <label className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-sm text-slate-700 dark:border-slate-800 dark:text-slate-300">
               <span>Geber-Anzeige einblenden</span>
               <input

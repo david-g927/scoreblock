@@ -8,6 +8,9 @@ import type {
   Match,
   MatchPlayer,
   Phase10PlayerEntry,
+  QwixxColor,
+  QwixxPlayerSheet,
+  SevenWondersPlayerSheet,
   SkatRoundMeta,
   SkyjoPlayerEntry,
   WizardPlayerEntry,
@@ -369,6 +372,77 @@ export function calcBlitz31State(match: Match): Record<string, Blitz31PlayerStat
   return result;
 }
 
+/* ==================== QWIXX ==================== */
+
+export const QWIXX_COLORS: QwixxColor[] = ['red', 'yellow', 'green', 'blue'];
+
+export function calcQwixxRowPoints(crossCount: number): number {
+  const n = Math.max(0, crossCount);
+  return (n * (n + 1)) / 2;
+}
+
+export interface QwixxSummary {
+  rowCounts: Record<QwixxColor, number>;
+  rowPoints: Record<QwixxColor, number>;
+  missPenalty: number;
+  total: number;
+}
+
+export function calcQwixxSummary(sheet: QwixxPlayerSheet | undefined): QwixxSummary {
+  const rowCounts: Record<QwixxColor, number> = { red: 0, yellow: 0, green: 0, blue: 0 };
+  const rowPoints: Record<QwixxColor, number> = { red: 0, yellow: 0, green: 0, blue: 0 };
+  let sum = 0;
+
+  for (const color of QWIXX_COLORS) {
+    const crosses = sheet?.rows?.[color]?.length ?? 0;
+    const locked = Boolean(sheet?.locks?.[color]);
+    const totalCrosses = crosses + (locked ? 1 : 0);
+    rowCounts[color] = totalCrosses;
+    const pts = calcQwixxRowPoints(totalCrosses);
+    rowPoints[color] = pts;
+    sum += pts;
+  }
+
+  const missPenalty = (sheet?.misses ?? 0) * 5;
+  return {
+    rowCounts,
+    rowPoints,
+    missPenalty,
+    total: sum - missPenalty,
+  };
+}
+
+/* ==================== 7 WONDERS ==================== */
+
+export function calcSevenWondersScience(tablet: number, compass: number, gear: number): number {
+  const a = Math.max(0, tablet);
+  const b = Math.max(0, compass);
+  const c = Math.max(0, gear);
+  const sets = Math.min(a, b, c);
+  return a * a + b * b + c * c + sets * 7;
+}
+
+export function calcSevenWondersTotal(sheet: SevenWondersPlayerSheet | undefined): {
+  science: number;
+  total: number;
+} {
+  if (!sheet) return { science: 0, total: 0 };
+  const science = calcSevenWondersScience(
+    sheet.scienceTablet,
+    sheet.scienceCompass,
+    sheet.scienceGear,
+  );
+  const total =
+    (sheet.military || 0) +
+    (sheet.treasury || 0) +
+    (sheet.wonders || 0) +
+    (sheet.civilian || 0) +
+    (sheet.commercial || 0) +
+    (sheet.guilds || 0) +
+    science;
+  return { science, total };
+}
+
 /* ==================== GENERIC TOTALS, RANKING & PROGRESSION ==================== */
 
 export interface PlayerStanding {
@@ -387,6 +461,20 @@ export function getPlayerTotals(match: Match): Record<string, number> {
     const bonusVal = match.config.kniffelBonusValue ?? 100;
     for (const p of match.players) {
       totals[p.id] = calcKniffelSummary(match.kniffelState?.[p.id], bonusVal).grandTotal;
+    }
+    return totals;
+  }
+
+  if (match.gameId === 'qwixx') {
+    for (const p of match.players) {
+      totals[p.id] = calcQwixxSummary(match.qwixxState?.[p.id]).total;
+    }
+    return totals;
+  }
+
+  if (match.gameId === 'sevenwonders') {
+    for (const p of match.players) {
+      totals[p.id] = calcSevenWondersTotal(match.sevenWondersState?.[p.id]).total;
     }
     return totals;
   }
@@ -536,6 +624,26 @@ export function isMatchTargetTriggered(match: Match): { triggered: boolean; reas
       match.players.length > 0 &&
       match.players.every((p) => calcKniffelSummary(match.kniffelState?.[p.id], bonusVal).isComplete);
     return allComplete ? { triggered: true, reason: 'Alle Kniffel-Felder ausgefüllt!' } : { triggered: false };
+  }
+
+  if (match.gameId === 'qwixx') {
+    const fourMisses = match.players.find((p) => (match.qwixxState?.[p.id]?.misses ?? 0) >= 4);
+    if (fourMisses) {
+      return { triggered: true, reason: `${fourMisses.name} hat 4 Fehlwürfe erreicht!` };
+    }
+    const lockedColors = new Set<QwixxColor>();
+    for (const p of match.players) {
+      const locks = match.qwixxState?.[p.id]?.locks;
+      if (locks) {
+        for (const c of QWIXX_COLORS) {
+          if (locks[c]) lockedColors.add(c);
+        }
+      }
+    }
+    if (lockedColors.size >= 2) {
+      return { triggered: true, reason: `${lockedColors.size} Farbreihen abgeschlossen!` };
+    }
+    return { triggered: false };
   }
 
   if (match.gameId === 'phase10') {

@@ -10,6 +10,7 @@ import { useStore } from '../../store/useStore';
 
 export function SessionSyncEffect() {
   const players = useStore((s) => s.players);
+  const playerGroups = useStore((s) => s.playerGroups);
   const matches = useStore((s) => s.matches);
   const customTemplates = useStore((s) => s.customTemplates);
   const theme = useStore((s) => s.theme);
@@ -62,6 +63,7 @@ export function SessionSyncEffect() {
               version: 1,
               exportedAt: remote.updatedAt || new Date().toISOString(),
               players: remote.players,
+              playerGroups: remote.playerGroups ?? [],
               matches: remote.matches,
               customTemplates: remote.customTemplates ?? [],
               settings: remote.settings,
@@ -74,12 +76,18 @@ export function SessionSyncEffect() {
             if (!lm) return true;
             return new Date(rm.updatedAt).getTime() > new Date(lm.updatedAt).getTime();
           });
-          if (remoteNewerMatches.length > 0 || remote.players.length > 0 || remote.settings) {
+          if (
+            remoteNewerMatches.length > 0 ||
+            remote.players.length > 0 ||
+            (remote.playerGroups?.length ?? 0) > 0 ||
+            remote.settings
+          ) {
             importBackup(
               {
                 version: 1,
                 exportedAt: remote.updatedAt || new Date().toISOString(),
                 players: remote.players,
+                playerGroups: remote.playerGroups ?? [],
                 matches: remoteNewerMatches,
                 customTemplates: remote.customTemplates ?? [],
                 settings: remote.settings,
@@ -103,6 +111,7 @@ export function SessionSyncEffect() {
       const ok = await saveServerSession(
         {
           players: after.players,
+          playerGroups: after.playerGroups,
           matches: after.matches,
           customTemplates: after.customTemplates,
           settings: {
@@ -136,6 +145,7 @@ export function SessionSyncEffect() {
     saveTimerRef.current = window.setTimeout(async () => {
       const ok = await saveServerSession({
         players,
+        playerGroups,
         matches,
         customTemplates,
         settings: currentSettings,
@@ -148,7 +158,16 @@ export function SessionSyncEffect() {
         window.clearTimeout(saveTimerRef.current);
       }
     };
-  }, [players, matches, customTemplates, theme, designStyle, wakeLockEnabled, setServerSyncStatus]);
+  }, [
+    players,
+    playerGroups,
+    matches,
+    customTemplates,
+    theme,
+    designStyle,
+    wakeLockEnabled,
+    setServerSyncStatus,
+  ]);
 
   return null;
 }
