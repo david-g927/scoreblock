@@ -57,14 +57,14 @@ rm -f /tmp/scoreblock-deploy.tar.gz
 mkdir -p "$RemoteDir/data/sessions" "$RemoteDir/data/shares"
 sudo chown -R 1000:1000 "$RemoteDir/data"
 sudo docker build -t scoreblock:latest "$RemoteDir" < /dev/null
-if [ -d "/data/coolify/services/$CoolifyServiceUuid" ]; then
+if sudo test -d "/data/coolify/services/$CoolifyServiceUuid"; then
   sudo docker compose --project-directory "/data/coolify/services/$CoolifyServiceUuid" up -d --pull never --force-recreate < /dev/null
 else
   sudo docker compose up -d < /dev/null
 fi
 "@
 
-(($remoteScript -replace "`r`n", "`n") + "`n") | & ssh -o StrictHostKeyChecking=accept-new -i "$KeyPath" "$User@$ServerIP" "bash -s"
+($remoteScript -replace "`r", "") | & ssh -o StrictHostKeyChecking=accept-new -i "$KeyPath" "$User@$ServerIP" "tr -d '\r' | bash -s"
 if ($LASTEXITCODE -ne 0) { throw "Docker-Build/Deploy auf dem Server fehlgeschlagen" }
 
 Write-Host "[4/4] Pruefe Container-Status & HTTPS-Endpunkt..." -ForegroundColor Cyan
