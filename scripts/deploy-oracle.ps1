@@ -52,9 +52,10 @@ Write-Host "[3/4] Entpacke und baue ARM64 Docker-Image..." -ForegroundColor Cyan
 $remoteScript = @"
 set -e
 cd $RemoteDir
+rm -rf "$RemoteDir/src" "$RemoteDir/server" "$RemoteDir/public"
 tar -xzf /tmp/scoreblock-deploy.tar.gz -C $RemoteDir
 rm -f /tmp/scoreblock-deploy.tar.gz
-mkdir -p "$RemoteDir/data/sessions" "$RemoteDir/data/shares"
+mkdir -p "$RemoteDir/data"
 sudo chown -R 1000:1000 "$RemoteDir/data"
 sudo docker build -t scoreblock:latest "$RemoteDir" < /dev/null
 if sudo test -d "/data/coolify/services/$CoolifyServiceUuid"; then
