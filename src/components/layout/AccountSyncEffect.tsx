@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
 import {
-  fetchServerSession,
-  getBrowserSessionId,
+  fetchAccountData,
+  fetchAuthMe,
   readPreferencesCookie,
+  saveAccountData,
   savePreferencesCookie,
-  saveServerSession,
 } from '../../services/api';
 import { useStore } from '../../store/useStore';
 
-export function SessionSyncEffect() {
+export function AccountSyncEffect() {
   const players = useStore((s) => s.players);
   const playerGroups = useStore((s) => s.playerGroups);
   const matches = useStore((s) => s.matches);
@@ -16,17 +16,20 @@ export function SessionSyncEffect() {
   const theme = useStore((s) => s.theme);
   const designStyle = useStore((s) => s.designStyle);
   const wakeLockEnabled = useStore((s) => s.wakeLockEnabled);
+  const authUser = useStore((s) => s.authUser);
+
   const importBackup = useStore((s) => s.importBackup);
   const applySettings = useStore((s) => s.applySettings);
+  const setAuthUser = useStore((s) => s.setAuthUser);
+  const setAuthChecked = useStore((s) => s.setAuthChecked);
   const setServerSyncStatus = useStore((s) => s.setServerSyncStatus);
 
-  const hydratedRef = useRef(false);
+  const hydratedUserIdRef = useRef<string | null>(null);
   const saveTimerRef = useRef<number | null>(null);
 
-  // 1. Initial sync on mount: cookie prefs fallback + server session hydration
+  // 1. Check persistent HttpOnly login cookie on initial load
   useEffect(() => {
     let cancelled = false;
-    const sessionId = getBrowserSessionId();
 
     const init = async () => {
       const localBefore = useStore.getState();
@@ -35,28 +38,38 @@ export function SessionSyncEffect() {
         localBefore.matches.length === 0 &&
         localBefore.customTemplates.length === 0;
 
-      // If localStorage was cleared, restore prefs from cookie right away
       if (localEmpty) {
         const cookiePrefs = readPreferencesCookie();
         if (cookiePrefs) applySettings(cookiePrefs);
       }
 
-      const remote = await fetchServerSession(sessionId);
+      const me = await fetchAuthMe();
       if (cancelled) return;
 
-      if (!remote) {
+      setAuthChecked(true);
+
+      if (!me.reachable) {
         setServerSyncStatus('offline');
-        hydratedRef.current = true;
         return;
       }
 
-      const localState = useStore.getState();
-      const isStillEmpty =
-        localState.players.length === 0 &&
-        localState.matches.length === 0 &&
-        localState.customTemplates.length === 0;
+      if (!me.authenticated || !me.user) {
+        setAuthUser(null);
+        setServerSyncStatus('local');
+        return;
+      }
 
-      if (remote.exists) {
+      setAuthUser(me.user);
+      const remote = await fetchAccountData();
+      if (cancelled) return;
+
+      if (remote && remote.exists) {
+        const localState = useStore.getState();
+        const isStillEmpty =
+          localState.players.length === 0 &&
+          localState.matches.length === 0 &&
+          localState.customTemplates.length === 0;
+
         if (isStillEmpty) {
           importBackup(
             {
@@ -66,7 +79,7 @@ export function SessionSyncEffect() {
               playerGroups: remote.playerGroups ?? [],
               matches: remote.matches,
               customTemplates: remote.customTemplates ?? [],
-              settings: remote.settings,
+              settings: remote.settings ?? undefined,
             },
             'replace',
           );
@@ -76,74 +89,53 @@ export function SessionSyncEffect() {
             if (!lm) return true;
             return new Date(rm.updatedAt).getTime() > new Date(lm.updatedAt).getTime();
           });
-          if (
-            remoteNewerMatches.length > 0 ||
-            remote.players.length > 0 ||
-            (remote.playerGroups?.length ?? 0) > 0 ||
-            remote.settings
-          ) {
-            importBackup(
-              {
-                version: 1,
-                exportedAt: remote.updatedAt || new Date().toISOString(),
-                players: remote.players,
-                playerGroups: remote.playerGroups ?? [],
-                matches: remoteNewerMatches,
-                customTemplates: remote.customTemplates ?? [],
-                settings: remote.settings,
-              },
-              'merge',
-            );
-          }
+          importBackup(
+            {
+              version: 1,
+              exportedAt: remote.updatedAt || new Date().toISOString(),
+              players: remote.players,
+              playerGroups: remote.playerGroups ?? [],
+              matches: remoteNewerMatches,
+              customTemplates: remote.customTemplates ?? [],
+              settings: remote.settings ?? undefined,
+            },
+            'merge',
+          );
         }
       }
 
-      hydratedRef.current = true;
+      hydratedUserIdRef.current = me.user.id;
       setServerSyncStatus('synced');
-
-      const after = useStore.getState();
-      savePreferencesCookie({
-        theme: after.theme,
-        designStyle: after.designStyle,
-        wakeLockEnabled: after.wakeLockEnabled,
-      });
-
-      const ok = await saveServerSession(
-        {
-          players: after.players,
-          playerGroups: after.playerGroups,
-          matches: after.matches,
-          customTemplates: after.customTemplates,
-          settings: {
-            theme: after.theme,
-            designStyle: after.designStyle,
-            wakeLockEnabled: after.wakeLockEnabled,
-          },
-        },
-        sessionId,
-      );
-      if (!cancelled) setServerSyncStatus(ok ? 'synced' : 'offline');
     };
 
     void init();
     return () => {
       cancelled = true;
     };
-  }, [importBackup, applySettings, setServerSyncStatus]);
+  }, [importBackup, applySettings, setAuthUser, setAuthChecked, setServerSyncStatus]);
 
-  // 2. Keep preferences cookie & server session synced on any change
+  // Mark newly logged-in/registered user as hydrated so edits sync immediately
   useEffect(() => {
-    if (!hydratedRef.current) return;
+    if (authUser && hydratedUserIdRef.current !== authUser.id) {
+      hydratedUserIdRef.current = authUser.id;
+    } else if (!authUser) {
+      hydratedUserIdRef.current = null;
+    }
+  }, [authUser]);
 
+  // 2. Keep preferences cookie updated + push account data to server when logged in
+  useEffect(() => {
     const currentSettings = { theme, designStyle, wakeLockEnabled };
     savePreferencesCookie(currentSettings);
+
+    if (!authUser || hydratedUserIdRef.current !== authUser.id) return;
 
     if (saveTimerRef.current) {
       window.clearTimeout(saveTimerRef.current);
     }
 
     saveTimerRef.current = window.setTimeout(async () => {
-      const ok = await saveServerSession({
+      const ok = await saveAccountData({
         players,
         playerGroups,
         matches,
@@ -159,6 +151,7 @@ export function SessionSyncEffect() {
       }
     };
   }, [
+    authUser,
     players,
     playerGroups,
     matches,

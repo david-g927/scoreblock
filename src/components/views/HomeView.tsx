@@ -3,6 +3,7 @@ import {
   Dices,
   Edit2,
   Eye,
+  LogIn,
   Palette,
   Play,
   Plus,
@@ -10,12 +11,14 @@ import {
   Sparkles,
   Table2,
   Trash2,
+  UserCheck,
 } from 'lucide-react';
 import { useState } from 'react';
 import { BUILT_IN_GAMES } from '../../data/games';
 import { getStandings } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { CustomTemplate, DesignStyle } from '../../types/game';
+import { AuthModal } from '../common/AuthModal';
 import { GameIcon } from '../common/GameIcon';
 import { TableToolsModal } from '../common/TableToolsModal';
 import { TemplateEditorModal } from '../setup/TemplateEditorModal';
@@ -39,12 +42,14 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
   const deleteTemplate = useStore((s) => s.deleteTemplate);
   const designStyle = useStore((s) => s.designStyle);
   const setDesignStyle = useStore((s) => s.setDesignStyle);
+  const authUser = useStore((s) => s.authUser);
 
   const [query, setQuery] = useState('');
   const [liveCodeInput, setLiveCodeInput] = useState('');
   const [filter, setFilter] = useState<'all' | 'karten' | 'stich' | 'wuerfel' | 'custom'>('all');
   const [tplModalOpen, setTplModalOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [editingTpl, setEditingTpl] = useState<CustomTemplate | undefined>(undefined);
 
   const activeMatches = matches.filter((m) => m.status === 'active');
@@ -101,6 +106,36 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
         </div>
 
         <div className="flex items-center gap-1.5">
+          {authUser ? (
+            <span
+              title={`Angemeldet als ${authUser.username}`}
+              className="flex h-10 max-w-[130px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--accent-soft-text)',
+              }}
+            >
+              <UserCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">{authUser.username}</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              aria-label="Anmelden oder Konto erstellen"
+              className="flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <LogIn className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+              <span>Anmelden</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setToolsOpen(true)}
@@ -478,6 +513,11 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
       />
 
       <TableToolsModal open={toolsOpen} onClose={() => setToolsOpen(false)} />
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+      />
     </div>
   );
 }

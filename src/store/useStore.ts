@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { PLAYER_COLORS } from '../data/games';
 import type {
   AppBackupData,
+  AuthUser,
   CustomTemplate,
   DesignStyle,
   GameConfig,
@@ -56,8 +57,12 @@ interface ScoreBlockStore {
   theme: ThemeMode;
   designStyle: DesignStyle;
   wakeLockEnabled: boolean;
-  serverSyncStatus: 'connecting' | 'synced' | 'offline';
-  setServerSyncStatus: (status: 'connecting' | 'synced' | 'offline') => void;
+  authUser: AuthUser | null;
+  authChecked: boolean;
+  serverSyncStatus: 'connecting' | 'synced' | 'offline' | 'local';
+  setAuthUser: (user: AuthUser | null) => void;
+  setAuthChecked: (checked: boolean) => void;
+  setServerSyncStatus: (status: 'connecting' | 'synced' | 'offline' | 'local') => void;
 
   // Player actions
   addPlayer: (name: string, color?: string) => PlayerProfile;
@@ -151,7 +156,11 @@ export const useStore = create<ScoreBlockStore>()(
       theme: 'system',
       designStyle: 'tabletop',
       wakeLockEnabled: true,
+      authUser: null,
+      authChecked: false,
       serverSyncStatus: 'connecting',
+      setAuthUser: (authUser) => set({ authUser }),
+      setAuthChecked: (authChecked) => set({ authChecked }),
       setServerSyncStatus: (serverSyncStatus) => set({ serverSyncStatus }),
 
       addPlayer: (name, color) => {

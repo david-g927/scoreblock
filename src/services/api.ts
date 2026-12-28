@@ -1,4 +1,5 @@
 import type {
+  AuthUser,
   CustomTemplate,
   DesignStyle,
   Match,
@@ -8,10 +9,7 @@ import type {
   UserSettings,
 } from '../types/game';
 
-const SESSION_STORAGE_KEY = 'scoreblock-browser-session-id';
-const SESSION_COOKIE_NAME = 'scoreblock_session_id';
 const PREFS_COOKIE_NAME = 'scoreblock_prefs';
-const SESSION_ID_RE = /^[a-zA-Z0-9_-]{16,64}$/;
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year
 
 function readCookie(name: string): string | null {
@@ -67,62 +65,6 @@ export function readPreferencesCookie(): Partial<UserSettings> | null {
   }
 }
 
-function generateSessionId(): string {
-  const bytes = new Uint8Array(16);
-  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
-  } else {
-    for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
-    }
-  }
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `sb_${hex}`;
-}
-
-export function getBrowserSessionId(): string {
-  try {
-    const fromStorage = localStorage.getItem(SESSION_STORAGE_KEY);
-    if (fromStorage && SESSION_ID_RE.test(fromStorage)) {
-      // Ensure cookie stays in sync with localStorage
-      if (readCookie(SESSION_COOKIE_NAME) !== fromStorage) {
-        writeCookie(SESSION_COOKIE_NAME, fromStorage);
-      }
-      return fromStorage;
-    }
-
-    // Fallback to persistent cookie (survives localStorage clears!)
-    const fromCookie = readCookie(SESSION_COOKIE_NAME);
-    if (fromCookie && SESSION_ID_RE.test(fromCookie)) {
-      localStorage.setItem(SESSION_STORAGE_KEY, fromCookie);
-      return fromCookie;
-    }
-
-    const created = generateSessionId();
-    localStorage.setItem(SESSION_STORAGE_KEY, created);
-    writeCookie(SESSION_COOKIE_NAME, created);
-    return created;
-  } catch {
-    return generateSessionId();
-  }
-}
-
-export function setBrowserSessionId(nextId: string): boolean {
-  const trimmed = nextId.trim();
-  if (!SESSION_ID_RE.test(trimmed)) return false;
-  try {
-    localStorage.setItem(SESSION_STORAGE_KEY, trimmed);
-  } catch {
-    // ignore
-  }
-  writeCookie(SESSION_COOKIE_NAME, trimmed);
-  return true;
-}
-
-export function isValidSessionId(id: string): boolean {
-  return SESSION_ID_RE.test(id.trim());
-}
-
 export function getApiBase(): string {
   return `${window.location.origin}/api`;
 }
@@ -134,49 +76,139 @@ export function buildLiveShareUrl(code: string): string {
   return `${window.location.origin}${prefix}/live/${normalized}`;
 }
 
-export interface ServerSessionPayload {
+export interface AccountDataPayload {
   exists?: boolean;
-  sessionId?: string;
   players: PlayerProfile[];
   playerGroups?: PlayerGroup[];
   matches: Match[];
   customTemplates: CustomTemplate[];
-  settings?: Partial<UserSettings>;
+  settings?: Partial<UserSettings> | null;
   updatedAt?: string | null;
 }
 
-export async function fetchServerSession(
-  sessionId = getBrowserSessionId(),
-): Promise<ServerSessionPayload | null> {
+export async function fetchAuthMe(): Promise<{
+  reachable: boolean;
+  authenticated: boolean;
+  user: AuthUser | null;
+}> {
   try {
-    const res = await fetch(`${getApiBase()}/session`, {
+    const res = await fetch(`${getApiBase()}/auth/me`, {
       method: 'GET',
-      headers: { 'X-Session-Id': sessionId },
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('application/json')) {
+      return { reachable: false, authenticated: false, user: null };
+    }
+    const data = (await res.json()) as { authenticated: boolean; user: AuthUser | null };
+    return { reachable: true, authenticated: Boolean(data.authenticated), user: data.user };
+  } catch {
+    return { reachable: false, authenticated: false, user: null };
+  }
+}
+
+export async function registerAccount(
+  username: string,
+  password: string,
+  initialData?: AccountDataPayload,
+): Promise<{ user: AuthUser }> {
+  const res = await fetch(`${getApiBase()}/auth/register`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password, initialData }),
+  });
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    throw new Error('Server nicht erreichbar.');
+  }
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || 'Registrierung fehlgeschlagen.');
+  }
+  return data as { user: AuthUser };
+}
+
+export async function loginAccount(
+  username: string,
+  password: string,
+): Promise<{ user: AuthUser; data: AccountDataPayload }> {
+  const res = await fetch(`${getApiBase()}/auth/login`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    throw new Error('Server nicht erreichbar.');
+  }
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || 'Anmeldung fehlgeschlagen.');
+  }
+  return data as { user: AuthUser; data: AccountDataPayload };
+}
+
+export async function logoutAccount(): Promise<void> {
+  try {
+    await fetch(`${getApiBase()}/auth/logout`, {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
+  } catch {
+    // ignore offline logout
+  }
+}
+
+export async function changeAccountPassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const res = await fetch(`${getApiBase()}/auth/password`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    throw new Error('Server nicht erreichbar.');
+  }
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error || 'Passwort konnte nicht geändert werden.');
+  }
+}
+
+export async function fetchAccountData(): Promise<AccountDataPayload | null> {
+  try {
+    const res = await fetch(`${getApiBase()}/account/data`, {
+      method: 'GET',
+      credentials: 'same-origin',
       cache: 'no-store',
     });
     if (!res.ok) return null;
     const ct = res.headers.get('content-type') || '';
     if (!ct.includes('application/json')) return null;
-    return (await res.json()) as ServerSessionPayload;
+    return (await res.json()) as AccountDataPayload;
   } catch {
     return null;
   }
 }
 
-export async function saveServerSession(
+export async function saveAccountData(
   payload: Pick<
-    ServerSessionPayload,
+    AccountDataPayload,
     'players' | 'playerGroups' | 'matches' | 'customTemplates' | 'settings'
   >,
-  sessionId = getBrowserSessionId(),
 ): Promise<boolean> {
   try {
-    const res = await fetch(`${getApiBase()}/session`, {
+    const res = await fetch(`${getApiBase()}/account/data`, {
       method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Session-Id': sessionId,
-      },
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     return res.ok;
@@ -194,10 +226,8 @@ export interface ShareInfo {
 export async function createOrUpdateShare(match: Match): Promise<ShareInfo> {
   const res = await fetch(`${getApiBase()}/shares`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-Session-Id': getBrowserSessionId(),
-    },
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ match }),
   });
   const ct = res.headers.get('content-type') || '';
@@ -212,7 +242,7 @@ export async function createOrUpdateShare(match: Match): Promise<ShareInfo> {
 export async function getShareForMatch(matchId: string): Promise<string | null> {
   try {
     const res = await fetch(`${getApiBase()}/shares/by-match/${encodeURIComponent(matchId)}`, {
-      headers: { 'X-Session-Id': getBrowserSessionId() },
+      credentials: 'same-origin',
       cache: 'no-store',
     });
     if (!res.ok) return null;
@@ -229,7 +259,7 @@ export async function revokeShare(code: string): Promise<boolean> {
   try {
     const res = await fetch(`${getApiBase()}/shares/${encodeURIComponent(code)}`, {
       method: 'DELETE',
-      headers: { 'X-Session-Id': getBrowserSessionId() },
+      credentials: 'same-origin',
     });
     return res.ok;
   } catch {

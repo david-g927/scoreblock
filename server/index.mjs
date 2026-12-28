@@ -3,16 +3,17 @@ import fs from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createDatabase, isValidUsername, verifyPassword } from './db.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
-const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
+const DEFAULT_DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '..', 'data'));
 const DIST_DIR = path.resolve(process.env.DIST_DIR || path.join(__dirname, '..', 'dist'));
-const SESSIONS_DIR = path.join(DATA_DIR, 'sessions');
-const SHARES_DIR = path.join(DATA_DIR, 'shares');
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
+const COOKIE_MAX_AGE = 365 * 24 * 60 * 60; // 1 year
 
-const SESSION_ID_RE = /^[a-zA-Z0-9_-]{16,64}$/;
+const AUTH_COOKIE = 'scoreblock_auth';
+const GUEST_COOKIE = 'scoreblock_guest';
 const SHARE_CODE_RE = /^[A-Z2-9]{6}$/;
 const SHARE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -30,49 +31,33 @@ const MIME_TYPES = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-// Active SSE subscribers per share code
-/** @type {Map<string, Set<http.ServerResponse>>} */
-const sseClients = new Map();
-
-// Simple in-memory sliding-window rate limiter per IP
-const rateBuckets = new Map();
-function checkRateLimit(ip, limit = 180, windowMs = 60_000) {
-  const now = Date.now();
-  let bucket = rateBuckets.get(ip);
-  if (!bucket || now > bucket.resetAt) {
-    bucket = { count: 0, resetAt: now + windowMs };
-    rateBuckets.set(ip, bucket);
+function parseCookies(req) {
+  const header = req.headers.cookie || '';
+  const result = {};
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    try {
+      result[key] = decodeURIComponent(val);
+    } catch {
+      result[key] = val;
+    }
   }
-  bucket.count += 1;
-  return bucket.count <= limit;
+  return result;
 }
 
-setInterval(() => {
-  const now = Date.now();
-  for (const [ip, bucket] of rateBuckets.entries()) {
-    if (now > bucket.resetAt) rateBuckets.delete(ip);
-  }
-}, 120_000).unref();
-
-async function ensureDirs() {
-  await fs.mkdir(SESSIONS_DIR, { recursive: true });
-  await fs.mkdir(SHARES_DIR, { recursive: true });
+function isHttpsRequest(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
+  return proto === 'https' || process.env.NODE_ENV === 'production';
 }
 
-async function atomicWriteJson(filePath, obj) {
-  const tmpPath = `${filePath}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-  await fs.writeFile(tmpPath, JSON.stringify(obj), 'utf8');
-  await fs.rename(tmpPath, filePath);
-}
-
-async function readJsonOrNull(filePath) {
-  try {
-    const raw = await fs.readFile(filePath, 'utf8');
-    return JSON.parse(raw);
-  } catch (err) {
-    if (err && err.code === 'ENOENT') return null;
-    throw err;
-  }
+function formatCookie(name, value, req, { maxAge = COOKIE_MAX_AGE, httpOnly = true } = {}) {
+  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=/`, `Max-Age=${maxAge}`, 'SameSite=Lax'];
+  if (httpOnly) parts.push('HttpOnly');
+  if (isHttpsRequest(req)) parts.push('Secure');
+  return parts.join('; ');
 }
 
 function generateShareCode() {
@@ -84,6 +69,17 @@ function generateShareCode() {
   return code;
 }
 
+function sanitizeSettings(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const allowedThemes = new Set(['system', 'light', 'dark']);
+  const allowedDesigns = new Set(['tabletop', 'studio', 'arcade']);
+  const out = {};
+  if (allowedThemes.has(raw.theme)) out.theme = raw.theme;
+  if (allowedDesigns.has(raw.designStyle)) out.designStyle = raw.designStyle;
+  if (typeof raw.wakeLockEnabled === 'boolean') out.wakeLockEnabled = raw.wakeLockEnabled;
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 function setSecurityHeaders(res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
@@ -91,11 +87,12 @@ function setSecurityHeaders(res) {
   res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
 }
 
-function sendJson(res, status, payload) {
+function sendJson(res, status, payload, extraHeaders = {}) {
   setSecurityHeaders(res);
   res.writeHead(status, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
+    ...extraHeaders,
   });
   res.end(JSON.stringify(payload));
 }
@@ -125,379 +122,455 @@ function readBody(req) {
   });
 }
 
-function getSessionPath(sessionId) {
-  return path.join(SESSIONS_DIR, `${sessionId}.json`);
-}
+export function createServer(options = {}) {
+  const dataDir = path.resolve(options.dataDir || process.env.DATA_DIR || DEFAULT_DATA_DIR);
+  const distDir = path.resolve(options.distDir || DIST_DIR);
+  const store = createDatabase(dataDir);
 
-function getSharePath(code) {
-  return path.join(SHARES_DIR, `${code}.json`);
-}
+  /** @type {Map<string, Set<http.ServerResponse>>} */
+  const sseClients = new Map();
 
-function broadcastShareUpdate(code, matchSnapshot) {
-  const clients = sseClients.get(code);
-  if (!clients || clients.size === 0) return;
-  const payload = `event: update\ndata: ${JSON.stringify({
-    code,
-    match: matchSnapshot,
-    updatedAt: new Date().toISOString(),
-  })}\n\n`;
-  for (const res of clients) {
-    try {
-      res.write(payload);
-    } catch {
-      clients.delete(res);
+  // In-memory sliding-window rate limiters
+  const apiBuckets = new Map();
+  const authBuckets = new Map();
+
+  function checkRate(map, ip, limit, windowMs) {
+    const now = Date.now();
+    let bucket = map.get(ip);
+    if (!bucket || now > bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      map.set(ip, bucket);
+    }
+    bucket.count += 1;
+    return bucket.count <= limit;
+  }
+
+  const cleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [ip, b] of apiBuckets.entries()) {
+      if (now > b.resetAt) apiBuckets.delete(ip);
+    }
+    for (const [ip, b] of authBuckets.entries()) {
+      if (now > b.resetAt) authBuckets.delete(ip);
+    }
+    store.pruneExpiredSessions();
+  }, 120_000);
+  cleanupTimer.unref();
+
+  function broadcastShareUpdate(code, matchSnapshot) {
+    const clients = sseClients.get(code);
+    if (!clients || clients.size === 0) return;
+    const payload = `event: update\ndata: ${JSON.stringify({
+      code,
+      match: matchSnapshot,
+      updatedAt: new Date().toISOString(),
+    })}\n\n`;
+    for (const res of clients) {
+      try {
+        res.write(payload);
+      } catch {
+        clients.delete(res);
+      }
     }
   }
-}
 
-function broadcastShareRevoked(code) {
-  const clients = sseClients.get(code);
-  if (!clients || clients.size === 0) return;
-  const payload = `event: revoked\ndata: ${JSON.stringify({ code })}\n\n`;
-  for (const res of clients) {
-    try {
-      res.write(payload);
-      res.end();
-    } catch {
-      // ignore
+  function broadcastShareRevoked(code) {
+    const clients = sseClients.get(code);
+    if (!clients || clients.size === 0) return;
+    const payload = `event: revoked\ndata: ${JSON.stringify({ code })}\n\n`;
+    for (const res of clients) {
+      try {
+        res.write(payload);
+        res.end();
+      } catch {
+        // ignore
+      }
+    }
+    sseClients.delete(code);
+  }
+
+  function syncSharesForOwner(ownerId, matches) {
+    const shares = store.getSharesByOwner(ownerId);
+    if (shares.length === 0) return;
+    const matchMap = new Map((matches || []).map((m) => [m.id, m]));
+    for (const share of shares) {
+      const updatedMatch = matchMap.get(share.matchId);
+      if (!updatedMatch) continue;
+      if (
+        share.match?.updatedAt !== updatedMatch.updatedAt ||
+        share.match?.rounds?.length !== updatedMatch.rounds?.length ||
+        share.match?.status !== updatedMatch.status
+      ) {
+        store.updateShareMatch(share.code, updatedMatch);
+        broadcastShareUpdate(share.code, updatedMatch);
+      }
     }
   }
-  sseClients.delete(code);
-}
 
-async function syncSharesForSession(sessionId, matches) {
-  // Check all existing shares belonging to this session and update their snapshots
-  let files = [];
-  try {
-    files = await fs.readdir(SHARES_DIR);
-  } catch {
-    return;
+  function getAuthUser(req) {
+    const cookies = parseCookies(req);
+    return store.getUserByAuthToken(cookies[AUTH_COOKIE]);
   }
-  const matchMap = new Map((matches || []).map((m) => [m.id, m]));
-  for (const file of files) {
-    if (!file.endsWith('.json')) continue;
-    const sharePath = path.join(SHARES_DIR, file);
-    const share = await readJsonOrNull(sharePath);
-    if (!share || share.sessionId !== sessionId) continue;
-    const updatedMatch = matchMap.get(share.matchId);
-    if (!updatedMatch) continue;
-    const prevUpdated = share.match?.updatedAt;
-    const prevRounds = share.match?.rounds?.length;
-    if (
-      prevUpdated !== updatedMatch.updatedAt ||
-      prevRounds !== updatedMatch.rounds?.length ||
-      share.match?.status !== updatedMatch.status
-    ) {
-      share.match = updatedMatch;
-      share.updatedAt = new Date().toISOString();
-      await atomicWriteJson(sharePath, share);
-      broadcastShareUpdate(share.code, updatedMatch);
+
+  function resolveShareOwner(req, createGuestIfNeeded = false) {
+    const user = getAuthUser(req);
+    if (user) {
+      return { ownerId: `user:${user.id}`, setCookie: null };
     }
-  }
-}
-
-async function findExistingShare(sessionId, matchId) {
-  let files = [];
-  try {
-    files = await fs.readdir(SHARES_DIR);
-  } catch {
-    return null;
-  }
-  for (const file of files) {
-    if (!file.endsWith('.json')) continue;
-    const share = await readJsonOrNull(path.join(SHARES_DIR, file));
-    if (share && share.sessionId === sessionId && share.matchId === matchId) {
-      return share;
+    const cookies = parseCookies(req);
+    const existingGuest = cookies[GUEST_COOKIE];
+    if (existingGuest && /^[a-f0-9]{32}$/.test(existingGuest)) {
+      return { ownerId: `guest:${existingGuest}`, setCookie: null };
     }
-  }
-  return null;
-}
-
-async function handleApi(req, res, url) {
-  const ip =
-    String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
-      .split(',')[0]
-      .trim();
-
-  if (!checkRateLimit(ip)) {
-    return sendJson(res, 429, { error: 'Too many requests' });
+    if (!createGuestIfNeeded) {
+      return { ownerId: null, setCookie: null };
+    }
+    const guestToken = crypto.randomBytes(16).toString('hex');
+    return {
+      ownerId: `guest:${guestToken}`,
+      setCookie: formatCookie(GUEST_COOKIE, guestToken, req),
+    };
   }
 
-  const pathname = url.pathname;
+  async function handleApi(req, res, url) {
+    const ip =
+      String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown')
+        .split(',')[0]
+        .trim();
 
-  // Healthcheck
-  if (req.method === 'GET' && pathname === '/api/health') {
-    return sendJson(res, 200, { status: 'ok', service: 'scoreblock' });
-  }
-
-  // Session data endpoints (isolated per browser session ID)
-  if (pathname === '/api/session') {
-    const sessionId = String(req.headers['x-session-id'] || '').trim();
-    if (!SESSION_ID_RE.test(sessionId)) {
-      return sendJson(res, 400, { error: 'Ungültige oder fehlende Session-ID' });
+    if (!checkRate(apiBuckets, ip, 240, 60_000)) {
+      return sendJson(res, 429, { error: 'Zu viele Anfragen. Bitte kurz warten.' });
     }
 
-    const sessionPath = getSessionPath(sessionId);
+    const pathname = url.pathname;
 
-    if (req.method === 'GET') {
-      const data = await readJsonOrNull(sessionPath);
-      if (!data) {
-        return sendJson(res, 200, {
-          exists: false,
-          sessionId,
-          players: [],
-          playerGroups: [],
-          matches: [],
-          customTemplates: [],
-          settings: null,
-          updatedAt: null,
+    // Healthcheck
+    if (req.method === 'GET' && pathname === '/api/health') {
+      return sendJson(res, 200, { status: 'ok', service: 'scoreblock', db: 'sqlite' });
+    }
+
+    /* ==================== AUTH ENDPOINTS ==================== */
+
+    if (pathname === '/api/auth/me' && req.method === 'GET') {
+      const user = getAuthUser(req);
+      return sendJson(res, 200, {
+        authenticated: Boolean(user),
+        user: user ? { id: user.id, username: user.username } : null,
+      });
+    }
+
+    if (pathname === '/api/auth/register' && req.method === 'POST') {
+      if (!checkRate(authBuckets, ip, 25, 15 * 60_000)) {
+        return sendJson(res, 429, { error: 'Zu viele Versuche. Bitte später erneut versuchen.' });
+      }
+      const body = await readBody(req);
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
+
+      if (!isValidUsername(username)) {
+        return sendJson(res, 400, {
+          error: 'Benutzername muss 3–32 Zeichen lang sein (Buchstaben, Zahlen, ., _, -).',
         });
       }
-      return sendJson(res, 200, { exists: true, ...data });
-    }
-
-    if (req.method === 'PUT') {
-      const body = await readBody(req);
-      if (!Array.isArray(body.players) || !Array.isArray(body.matches)) {
-        return sendJson(res, 400, { error: 'Ungültige Session-Daten' });
+      if (password.length < 6 || password.length > 128) {
+        return sendJson(res, 400, {
+          error: 'Passwort muss mindestens 6 Zeichen lang sein.',
+        });
       }
-      const allowedThemes = new Set(['system', 'light', 'dark']);
-      const allowedDesigns = new Set(['tabletop', 'studio', 'arcade']);
-      const rawSettings = body.settings && typeof body.settings === 'object' ? body.settings : null;
-      const sanitizedSettings = rawSettings
-        ? {
-            ...(allowedThemes.has(rawSettings.theme) ? { theme: rawSettings.theme } : {}),
-            ...(allowedDesigns.has(rawSettings.designStyle)
-              ? { designStyle: rawSettings.designStyle }
-              : {}),
-            ...(typeof rawSettings.wakeLockEnabled === 'boolean'
-              ? { wakeLockEnabled: rawSettings.wakeLockEnabled }
-              : {}),
-          }
-        : undefined;
-      const record = {
-        sessionId,
-        players: body.players,
-        playerGroups: Array.isArray(body.playerGroups) ? body.playerGroups : [],
-        matches: body.matches,
-        customTemplates: Array.isArray(body.customTemplates) ? body.customTemplates : [],
-        ...(sanitizedSettings && Object.keys(sanitizedSettings).length > 0
-          ? { settings: sanitizedSettings }
-          : {}),
-        updatedAt: new Date().toISOString(),
-      };
-      await atomicWriteJson(sessionPath, record);
-      // Update any active shares for this session in the background
-      await syncSharesForSession(sessionId, record.matches);
-      return sendJson(res, 200, { ok: true, updatedAt: record.updatedAt });
+      if (store.findUserByUsername(username)) {
+        return sendJson(res, 409, { error: 'Dieser Benutzername ist bereits vergeben.' });
+      }
+
+      const user = await store.createUser(username, password);
+      const session = store.createAuthSession(user.id);
+
+      // Seed user data if initial local workspace was provided
+      const init = body.initialData;
+      if (init && typeof init === 'object' && Array.isArray(init.players) && Array.isArray(init.matches)) {
+        store.saveUserData(user.id, {
+          players: init.players,
+          playerGroups: Array.isArray(init.playerGroups) ? init.playerGroups : [],
+          matches: init.matches,
+          customTemplates: Array.isArray(init.customTemplates) ? init.customTemplates : [],
+          settings: sanitizeSettings(init.settings),
+        });
+      }
+
+      return sendJson(
+        res,
+        201,
+        { user: { id: user.id, username: user.username } },
+        { 'Set-Cookie': formatCookie(AUTH_COOKIE, session.rawToken, req) },
+      );
     }
 
-    return sendJson(res, 405, { error: 'Method not allowed' });
-  }
+    if (pathname === '/api/auth/login' && req.method === 'POST') {
+      if (!checkRate(authBuckets, ip, 25, 15 * 60_000)) {
+        return sendJson(res, 429, { error: 'Zu viele Anmeldeversuche. Bitte kurz warten.' });
+      }
+      const body = await readBody(req);
+      const username = String(body.username || '').trim();
+      const password = String(body.password || '');
 
-  // Create or fetch share link for a specific match
-  if (pathname === '/api/shares' && req.method === 'POST') {
-    const sessionId = String(req.headers['x-session-id'] || '').trim();
-    if (!SESSION_ID_RE.test(sessionId)) {
-      return sendJson(res, 400, { error: 'Ungültige Session-ID' });
-    }
-    const body = await readBody(req);
-    const match = body.match;
-    if (!match || typeof match.id !== 'string' || !Array.isArray(match.players)) {
-      return sendJson(res, 400, { error: 'Ungültige Match-Daten' });
+      const found = store.findUserByUsername(username);
+      if (!found || !(await verifyPassword(password, found.password_hash))) {
+        return sendJson(res, 401, { error: 'Benutzername oder Passwort falsch.' });
+      }
+
+      const session = store.createAuthSession(found.id);
+      const data = store.getUserData(found.id);
+      return sendJson(
+        res,
+        200,
+        {
+          user: { id: found.id, username: found.display_name },
+          data,
+        },
+        { 'Set-Cookie': formatCookie(AUTH_COOKIE, session.rawToken, req) },
+      );
     }
 
-    const existing = await findExistingShare(sessionId, match.id);
-    if (existing) {
-      existing.match = match;
-      existing.updatedAt = new Date().toISOString();
-      await atomicWriteJson(getSharePath(existing.code), existing);
-      broadcastShareUpdate(existing.code, match);
+    if (pathname === '/api/auth/logout' && req.method === 'POST') {
+      const cookies = parseCookies(req);
+      if (cookies[AUTH_COOKIE]) {
+        store.deleteAuthToken(cookies[AUTH_COOKIE]);
+      }
+      return sendJson(
+        res,
+        200,
+        { ok: true },
+        { 'Set-Cookie': formatCookie(AUTH_COOKIE, '', req, { maxAge: 0 }) },
+      );
+    }
+
+    if (pathname === '/api/auth/password' && req.method === 'POST') {
+      const user = getAuthUser(req);
+      if (!user) return sendJson(res, 401, { error: 'Nicht angemeldet.' });
+
+      const body = await readBody(req);
+      const currentPassword = String(body.currentPassword || '');
+      const newPassword = String(body.newPassword || '');
+      if (newPassword.length < 6 || newPassword.length > 128) {
+        return sendJson(res, 400, { error: 'Neues Passwort muss mindestens 6 Zeichen lang sein.' });
+      }
+
+      const fullUser = store.findUserByUsername(user.username);
+      if (!fullUser || !(await verifyPassword(currentPassword, fullUser.password_hash))) {
+        return sendJson(res, 401, { error: 'Aktuelles Passwort ist falsch.' });
+      }
+
+      await store.changePassword(user.id, newPassword);
+      return sendJson(res, 200, { ok: true });
+    }
+
+    /* ==================== ACCOUNT DATA SYNC ==================== */
+
+    if (pathname === '/api/account/data') {
+      const user = getAuthUser(req);
+      if (!user) {
+        return sendJson(res, 401, { error: 'Bitte anmelden, um Daten zu synchronisieren.' });
+      }
+
+      if (req.method === 'GET') {
+        const data = store.getUserData(user.id);
+        return sendJson(res, 200, data);
+      }
+
+      if (req.method === 'PUT') {
+        const body = await readBody(req);
+        if (!Array.isArray(body.players) || !Array.isArray(body.matches)) {
+          return sendJson(res, 400, { error: 'Ungültige Kontodaten.' });
+        }
+        const updatedAt = store.saveUserData(user.id, {
+          players: body.players,
+          playerGroups: Array.isArray(body.playerGroups) ? body.playerGroups : [],
+          matches: body.matches,
+          customTemplates: Array.isArray(body.customTemplates) ? body.customTemplates : [],
+          settings: sanitizeSettings(body.settings),
+        });
+        syncSharesForOwner(`user:${user.id}`, body.matches);
+        return sendJson(res, 200, { ok: true, updatedAt });
+      }
+
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+
+    /* ==================== LIVE SHARES ==================== */
+
+    if (pathname === '/api/shares' && req.method === 'POST') {
+      const { ownerId, setCookie } = resolveShareOwner(req, true);
+      const body = await readBody(req);
+      const match = body.match;
+      if (!match || typeof match.id !== 'string' || !Array.isArray(match.players)) {
+        return sendJson(res, 400, { error: 'Ungültige Match-Daten.' });
+      }
+
+      const extraHeaders = setCookie ? { 'Set-Cookie': setCookie } : {};
+      const existing = store.getShareByOwnerMatch(ownerId, match.id);
+      if (existing) {
+        const updatedAt = store.updateShareMatch(existing.code, match);
+        broadcastShareUpdate(existing.code, match);
+        return sendJson(
+          res,
+          200,
+          { code: existing.code, createdAt: existing.createdAt, updatedAt },
+          extraHeaders,
+        );
+      }
+
+      let code = generateShareCode();
+      for (let attempt = 0; attempt < 10; attempt++) {
+        if (!store.getShareByCode(code)) break;
+        code = generateShareCode();
+      }
+
+      const created = store.createShare(code, ownerId, match);
+      return sendJson(
+        res,
+        201,
+        { code: created.code, createdAt: created.createdAt, updatedAt: created.updatedAt },
+        extraHeaders,
+      );
+    }
+
+    const byMatchMatch = pathname.match(/^\/api\/shares\/by-match\/([a-zA-Z0-9_-]{3,64})$/);
+    if (byMatchMatch && req.method === 'GET') {
+      const { ownerId } = resolveShareOwner(req, false);
+      if (!ownerId) return sendJson(res, 200, { shared: false, code: null });
+      const existing = store.getShareByOwnerMatch(ownerId, byMatchMatch[1]);
+      if (!existing) return sendJson(res, 200, { shared: false, code: null });
       return sendJson(res, 200, {
+        shared: true,
         code: existing.code,
-        createdAt: existing.createdAt,
         updatedAt: existing.updatedAt,
       });
     }
 
-    // Generate unique 6-char code
-    let code = generateShareCode();
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const collision = await readJsonOrNull(getSharePath(code));
-      if (!collision) break;
-      code = generateShareCode();
-    }
+    const streamMatch = pathname.match(/^\/api\/shares\/([a-zA-Z0-9]{6})\/stream$/);
+    if (streamMatch && req.method === 'GET') {
+      const code = streamMatch[1].toUpperCase();
+      if (!SHARE_CODE_RE.test(code)) return sendJson(res, 400, { error: 'Ungültiger Code' });
+      const share = store.getShareByCode(code);
+      if (!share) return sendJson(res, 404, { error: 'Freigabe nicht gefunden' });
 
-    const now = new Date().toISOString();
-    const shareRecord = {
-      code,
-      sessionId,
-      matchId: match.id,
-      match,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await atomicWriteJson(getSharePath(code), shareRecord);
-    return sendJson(res, 201, { code, createdAt: now, updatedAt: now });
-  }
-
-  // Lookup active share code for a match owned by this session
-  const byMatchMatch = pathname.match(/^\/api\/shares\/by-match\/([a-zA-Z0-9_-]{3,64})$/);
-  if (byMatchMatch && req.method === 'GET') {
-    const sessionId = String(req.headers['x-session-id'] || '').trim();
-    if (!SESSION_ID_RE.test(sessionId)) {
-      return sendJson(res, 400, { error: 'Ungültige Session-ID' });
-    }
-    const existing = await findExistingShare(sessionId, byMatchMatch[1]);
-    if (!existing) {
-      return sendJson(res, 200, { shared: false, code: null });
-    }
-    return sendJson(res, 200, {
-      shared: true,
-      code: existing.code,
-      updatedAt: existing.updatedAt,
-    });
-  }
-
-  // SSE live stream for spectators: GET /api/shares/:code/stream
-  const streamMatch = pathname.match(/^\/api\/shares\/([a-zA-Z0-9]{6})\/stream$/);
-  if (streamMatch && req.method === 'GET') {
-    const code = streamMatch[1].toUpperCase();
-    if (!SHARE_CODE_RE.test(code)) {
-      return sendJson(res, 400, { error: 'Ungültiger Code' });
-    }
-    const share = await readJsonOrNull(getSharePath(code));
-    if (!share) {
-      return sendJson(res, 404, { error: 'Freigabe nicht gefunden' });
-    }
-
-    setSecurityHeaders(res);
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-
-    res.write(
-      `event: update\ndata: ${JSON.stringify({
-        code: share.code,
-        match: share.match,
-        updatedAt: share.updatedAt,
-      })}\n\n`,
-    );
-
-    if (!sseClients.has(code)) sseClients.set(code, new Set());
-    sseClients.get(code).add(res);
-
-    const heartbeat = setInterval(() => {
-      try {
-        res.write(': ping\n\n');
-      } catch {
-        clearInterval(heartbeat);
-      }
-    }, 25_000);
-
-    req.on('close', () => {
-      clearInterval(heartbeat);
-      const set = sseClients.get(code);
-      if (set) {
-        set.delete(res);
-        if (set.size === 0) sseClients.delete(code);
-      }
-    });
-    return;
-  }
-
-  // Public read or owner revoke for /api/shares/:code
-  const shareRoute = pathname.match(/^\/api\/shares\/([a-zA-Z0-9]{6})$/);
-  if (shareRoute) {
-    const code = shareRoute[1].toUpperCase();
-    if (!SHARE_CODE_RE.test(code)) {
-      return sendJson(res, 400, { error: 'Ungültiger Code' });
-    }
-    const sharePath = getSharePath(code);
-    const share = await readJsonOrNull(sharePath);
-
-    if (req.method === 'GET') {
-      if (!share) {
-        return sendJson(res, 404, { error: 'Spielstand-Code nicht gefunden oder beendet' });
-      }
-      return sendJson(res, 200, {
-        code: share.code,
-        match: share.match,
-        createdAt: share.createdAt,
-        updatedAt: share.updatedAt,
+      setSecurityHeaders(res);
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
       });
+
+      res.write(
+        `event: update\ndata: ${JSON.stringify({
+          code: share.code,
+          match: share.match,
+          updatedAt: share.updatedAt,
+        })}\n\n`,
+      );
+
+      if (!sseClients.has(code)) sseClients.set(code, new Set());
+      sseClients.get(code).add(res);
+
+      const heartbeat = setInterval(() => {
+        try {
+          res.write(': ping\n\n');
+        } catch {
+          clearInterval(heartbeat);
+        }
+      }, 25_000);
+
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        const set = sseClients.get(code);
+        if (set) {
+          set.delete(res);
+          if (set.size === 0) sseClients.delete(code);
+        }
+      });
+      return;
     }
 
-    if (req.method === 'DELETE') {
-      const sessionId = String(req.headers['x-session-id'] || '').trim();
-      if (!share) {
+    const shareRoute = pathname.match(/^\/api\/shares\/([a-zA-Z0-9]{6})$/);
+    if (shareRoute) {
+      const code = shareRoute[1].toUpperCase();
+      if (!SHARE_CODE_RE.test(code)) return sendJson(res, 400, { error: 'Ungültiger Code' });
+      const share = store.getShareByCode(code);
+
+      if (req.method === 'GET') {
+        if (!share) {
+          return sendJson(res, 404, { error: 'Spielstand-Code nicht gefunden oder beendet' });
+        }
+        return sendJson(res, 200, {
+          code: share.code,
+          match: share.match,
+          createdAt: share.createdAt,
+          updatedAt: share.updatedAt,
+        });
+      }
+
+      if (req.method === 'DELETE') {
+        if (!share) return sendJson(res, 200, { ok: true });
+        const { ownerId } = resolveShareOwner(req, false);
+        if (!ownerId || share.ownerId !== ownerId) {
+          return sendJson(res, 403, { error: 'Nicht berechtigt' });
+        }
+        store.deleteShare(code);
+        broadcastShareRevoked(code);
         return sendJson(res, 200, { ok: true });
       }
-      if (!SESSION_ID_RE.test(sessionId) || share.sessionId !== sessionId) {
-        return sendJson(res, 403, { error: 'Nicht berechtigt' });
+
+      return sendJson(res, 405, { error: 'Method not allowed' });
+    }
+
+    return sendJson(res, 404, { error: 'API endpoint not found' });
+  }
+
+  async function serveStatic(req, res, url) {
+    let relPath = decodeURIComponent(url.pathname);
+    if (relPath === '/') relPath = '/index.html';
+
+    const resolved = path.resolve(distDir, `.${relPath}`);
+    if (!resolved.startsWith(distDir)) {
+      setSecurityHeaders(res);
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+
+    let targetFile = resolved;
+    try {
+      const stat = await fs.stat(targetFile);
+      if (stat.isDirectory()) {
+        targetFile = path.join(distDir, 'index.html');
       }
-      await fs.unlink(sharePath).catch(() => {});
-      broadcastShareRevoked(code);
-      return sendJson(res, 200, { ok: true });
+    } catch {
+      targetFile = path.join(distDir, 'index.html');
     }
 
-    return sendJson(res, 405, { error: 'Method not allowed' });
-  }
-
-  return sendJson(res, 404, { error: 'API endpoint not found' });
-}
-
-async function serveStatic(req, res, url) {
-  let relPath = decodeURIComponent(url.pathname);
-  if (relPath === '/') relPath = '/index.html';
-
-  // Prevent directory traversal
-  const resolved = path.resolve(DIST_DIR, `.${relPath}`);
-  if (!resolved.startsWith(DIST_DIR)) {
-    setSecurityHeaders(res);
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-
-  let targetFile = resolved;
-  try {
-    const stat = await fs.stat(targetFile);
-    if (stat.isDirectory()) {
-      targetFile = path.join(DIST_DIR, 'index.html');
+    try {
+      const content = await fs.readFile(targetFile);
+      const ext = path.extname(targetFile).toLowerCase();
+      const mime = MIME_TYPES[ext] || 'application/octet-stream';
+      const isImmutable = targetFile.includes(`${path.sep}assets${path.sep}`);
+      setSecurityHeaders(res);
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Cache-Control': isImmutable
+          ? 'public, max-age=31536000, immutable'
+          : ext === '.html' || targetFile.endsWith('sw.js')
+            ? 'no-cache'
+            : 'public, max-age=3600',
+      });
+      res.end(content);
+    } catch {
+      setSecurityHeaders(res);
+      res.writeHead(404);
+      res.end('Not found');
     }
-  } catch {
-    // SPA fallback for client-side routes like /live/ABC123
-    targetFile = path.join(DIST_DIR, 'index.html');
   }
 
-  try {
-    const content = await fs.readFile(targetFile);
-    const ext = path.extname(targetFile).toLowerCase();
-    const mime = MIME_TYPES[ext] || 'application/octet-stream';
-    const isImmutable = targetFile.includes(`${path.sep}assets${path.sep}`);
-    setSecurityHeaders(res);
-    res.writeHead(200, {
-      'Content-Type': mime,
-      'Cache-Control': isImmutable
-        ? 'public, max-age=31536000, immutable'
-        : ext === '.html' || targetFile.endsWith('sw.js')
-          ? 'no-cache'
-          : 'public, max-age=3600',
-    });
-    res.end(content);
-  } catch {
-    setSecurityHeaders(res);
-    res.writeHead(404);
-    res.end('Not found');
-  }
-}
-
-export function createServer() {
-  return http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
       if (url.pathname.startsWith('/api/')) {
@@ -514,12 +587,20 @@ export function createServer() {
       }
     }
   });
+
+  server.on('close', () => {
+    clearInterval(cleanupTimer);
+    store.close();
+  });
+
+  return server;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await ensureDirs();
   const server = createServer();
   server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[scoreblock] Server listening on http://0.0.0.0:${PORT} (DATA_DIR=${DATA_DIR})`);
+    console.log(
+      `[scoreblock] Server listening on http://0.0.0.0:${PORT} (SQLite DB in ${DEFAULT_DATA_DIR})`,
+    );
   });
 }

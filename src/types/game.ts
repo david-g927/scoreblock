@@ -264,6 +264,11 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 
 export type DesignStyle = 'tabletop' | 'studio' | 'arcade';
 
+export interface AuthUser {
+  id: string;
+  username: string;
+}
+
 export interface UserSettings {
   theme: ThemeMode;
   designStyle: DesignStyle;

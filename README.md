@@ -24,7 +24,7 @@
 - **3 umschaltbare Design-Welten (je Hell & Dunkel):** *Spieltisch & Papier*, *Studio Minimal* und *Spieleabend*.
 - **Spieltisch-Werkzeuge & Spickzettel:** Startspieler-Ausloser, Würfel-Roller (W6/W10/W20), Zug-Timer mit Gong, Münzwurf sowie Kurzregeln & Punkte-Spickzettel direkt in jeder Partie.
 - **Spielgruppen, Statistiken & Exporte:** 1-Tap-Spielgruppen-Presets, nachträglicher Spieler-Beitritt, WhatsApp-/Text-Ergebnis-Export, CSV-Export, Auswertung pro Spiel & **Head-to-Head-Direktvergleich**.
-- **Multi-User per Cookie & Browser-Session-ID + Live-Share:** Isolierte Speicherung pro Browser-Session (inkl. Spielgruppen & Design-Einstellungen) sowie schreibgeschützte Live-Zuschauer-Ansicht (`/live/<CODE>`) mit QR-Code & SSE-Echtzeit-Updates.
+- **Benutzerkonten & SQLite-Datenbank + Live-Share:** Lokale SQLite-Datenbank (`scoreblock.sqlite`) mit Benutzername, gehashtem Passwort (`scrypt`) und dauerhaftem `HttpOnly`-Login-Cookie für geräteübergreifende Synchronisierung (Spieler, Spielgruppen, Partien, Vorlagen & Design-Einstellungen) sowie schreibgeschützte Live-Zuschauer-Ansicht (`/live/<CODE>`) mit QR-Code & SSE-Echtzeit-Updates.
 
 ## Entwicklung
 

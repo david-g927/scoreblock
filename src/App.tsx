@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { ToastHost } from './components/common/Toast';
+import { AccountSyncEffect } from './components/layout/AccountSyncEffect';
 import { AppShell, type NavTab } from './components/layout/AppShell';
-import { SessionSyncEffect } from './components/layout/SessionSyncEffect';
 import { ThemeEffect } from './components/layout/ThemeEffect';
 import { MatchSetupView } from './components/setup/MatchSetupView';
 import { ActiveMatchesView } from './components/views/ActiveMatchesView';
@@ -75,7 +75,7 @@ export function App() {
   return (
     <ErrorBoundary>
       <ThemeEffect />
-      <SessionSyncEffect />
+      <AccountSyncEffect />
       <ToastHost />
       <AppShell
         activeTab={activeTab}

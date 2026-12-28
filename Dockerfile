@@ -30,7 +30,7 @@ ENV DIST_DIR=/app/dist
 COPY --from=builder /app/dist ./dist
 COPY server ./server
 
-RUN mkdir -p /data/sessions /data/shares \
+RUN mkdir -p /data \
     && chown -R node:node /app /data
 
 VOLUME ["/data"]
