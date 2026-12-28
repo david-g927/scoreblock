@@ -86,30 +86,30 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
   return (
     <div className="space-y-7 px-4 py-5">
       {/* Brand Header */}
-      <header className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="flex h-11 w-11 items-center justify-center rounded-2xl shadow-sm"
-            style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
-          >
-            <Table2 className="h-5 w-5" strokeWidth={2.3} />
-          </span>
-          <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight" translate="no">
-              ScoreBlock
-            </h1>
-            <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-              Punktezettel für deinen Spieltisch
-            </p>
+      <header className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-sm"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }}
+            >
+              <Table2 className="h-5 w-5" strokeWidth={2.3} />
+            </span>
+            <div className="min-w-0">
+              <h1 className="font-display truncate text-2xl font-bold tracking-tight" translate="no">
+                ScoreBlock
+              </h1>
+              <p className="truncate text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                Punktezettel für deinen Spieltisch
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-1.5">
           {authUser ? (
             <span
               title={`Angemeldet als ${authUser.username}`}
-              className="flex h-10 max-w-[130px] items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold"
+              className="flex h-10 max-w-[130px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold"
               style={{
                 backgroundColor: 'var(--accent-soft)',
                 borderColor: 'var(--border-subtle)',
@@ -124,7 +124,7 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
               type="button"
               onClick={() => setAuthModalOpen(true)}
               aria-label="Anmelden oder Konto erstellen"
-              className="flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors"
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-colors"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: 'var(--border-subtle)',
@@ -135,36 +135,38 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
               <span>Anmelden</span>
             </button>
           )}
+        </div>
 
+        {/* Secondary Quick Actions Row (fits every phone cleanly) */}
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setToolsOpen(true)}
             aria-label="Spieltisch-Werkzeuge öffnen (Würfel, Timer, Münze)"
-            title="Würfel, Timer & Münze"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border transition-colors"
+            className="flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
               color: 'var(--text-secondary)',
             }}
           >
-            <Dices className="h-4 w-4" aria-hidden="true" />
+            <Dices className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Tools</span>
           </button>
 
           <button
             type="button"
             onClick={cycleDesignStyle}
             aria-label={`Design wechseln (aktuell ${STYLE_LABELS[designStyle]})`}
-            title={`Design: ${STYLE_LABELS[designStyle]} – tippen zum Wechseln`}
-            className="flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition-colors"
+            className="flex h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-subtle)',
               color: 'var(--text-secondary)',
             }}
           >
-            <Palette className="h-4 w-4" style={{ color: 'var(--accent)' }} aria-hidden="true" />
-            <span className="hidden sm:inline">{STYLE_LABELS[designStyle]}</span>
+            <Palette className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} aria-hidden="true" />
+            <span className="truncate">{STYLE_LABELS[designStyle]}</span>
           </button>
 
           <button
@@ -173,10 +175,10 @@ export function HomeView({ onSelectGame, onOpenMatch, onOpenLiveCode }: HomeView
               setEditingTpl(undefined);
               setTplModalOpen(true);
             }}
-            className="sb-btn-primary flex h-10 items-center gap-1.5 px-3.5 text-xs font-bold shadow-xs"
+            className="sb-btn-primary flex h-10 items-center justify-center gap-1.5 px-2.5 text-xs font-bold shadow-xs"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Vorlage</span>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="truncate">Vorlage</span>
           </button>
         </div>
       </header>

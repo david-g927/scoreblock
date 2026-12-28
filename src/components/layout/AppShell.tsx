@@ -25,7 +25,7 @@ export function AppShell({ activeTab, onSelectTab, hideNav, children }: AppShell
   ];
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh overflow-x-clip">
       <main className={`mx-auto max-w-4xl ${hideNav ? '' : 'pb-28'}`}>{children}</main>
 
       {!hideNav && (

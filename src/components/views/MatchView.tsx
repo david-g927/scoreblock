@@ -237,7 +237,7 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             onClick={() => setShareOpen(true)}
             aria-label={shareCode ? `Live geteilt mit Code ${shareCode}` : 'Spielstand live teilen'}
             title={shareCode ? `Live geteilt (${shareCode})` : 'Spielstand live teilen'}
-            className="flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-colors"
+            className="flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-colors sm:h-10"
             style={{
               backgroundColor: shareCode ? 'var(--accent-soft)' : 'var(--bg-surface-muted)',
               color: shareCode ? 'var(--accent-soft-text)' : 'var(--text-primary)',
@@ -258,7 +258,7 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             onClick={() => setToolsOpen(true)}
             aria-label="Spieltisch-Werkzeuge öffnen"
             title="Würfel, Startspieler & Timer"
-            className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors sm:h-10 sm:w-10"
             style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
           >
             <Dices className="h-4 w-4" aria-hidden="true" />
@@ -269,7 +269,7 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             onClick={() => setRulesOpen(true)}
             aria-label="Kurzregeln & Punkte-Spickzettel öffnen"
             title="Kurzregeln & Wertung"
-            className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors sm:h-10 sm:w-10"
             style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
           >
             <BookOpen className="h-4 w-4" aria-hidden="true" />
@@ -309,7 +309,7 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             onClick={openOptionsModal}
             aria-label="Weitere Partie-Optionen"
             title="Optionen, Spieler & Export"
-            className="flex h-10 w-10 items-center justify-center rounded-xl transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-xl transition-colors sm:h-10 sm:w-10"
             style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
           >
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -323,7 +323,7 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
                 showToast('Partie abgeschlossen!');
               }}
               aria-label="Partie beenden"
-              className="sb-btn-primary flex h-10 items-center gap-1.5 px-3 text-xs font-bold"
+              className="sb-btn-primary flex h-9 items-center gap-1.5 px-2.5 text-xs font-bold sm:h-10 sm:px-3"
             >
               <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Beenden</span>
@@ -332,7 +332,7 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
             <button
               type="button"
               onClick={() => reopenMatch(match.id)}
-              className="flex h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-bold"
+              className="flex h-9 items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold sm:h-10 sm:px-3"
               style={{ backgroundColor: 'var(--bg-surface-muted)', color: 'var(--text-primary)' }}
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Öffnen
