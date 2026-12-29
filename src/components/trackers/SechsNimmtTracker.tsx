@@ -1,19 +1,22 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Grid2x2, Keyboard, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { SECHSNIMMT_CARDS } from '../../data/cardDecks';
 import { getPlayerTotals } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { Match, MatchRound, QuickButtonDef } from '../../types/game';
+import { CardTapCalculator } from '../common/CardTapCalculator';
 import { Modal } from '../common/Modal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { QuickNumberInput } from '../common/QuickNumberInput';
 
 const HORNOCHSEN_BUTTONS: QuickButtonDef[] = [
-  { id: 'sn0', label: '0', op: 'set', value: 0 },
+  { id: 'snm1', label: '-1', op: 'add', value: -1 },
   { id: 'sn1', label: '+1', op: 'add', value: 1 },
   { id: 'sn2', label: '+2', op: 'add', value: 2 },
   { id: 'sn3', label: '+3', op: 'add', value: 3 },
   { id: 'sn5', label: '+5', op: 'add', value: 5 },
   { id: 'sn7', label: '+7 (55)', op: 'add', value: 7 },
+  { id: 'sn0', label: '0', op: 'set', value: 0 },
 ];
 
 export function SechsNimmtTracker({ match }: { match: Match }) {
@@ -24,6 +27,7 @@ export function SechsNimmtTracker({ match }: { match: Match }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRound, setEditingRound] = useState<MatchRound | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
+  const [inputMode, setInputMode] = useState<'number' | 'cards'>('number');
 
   const totals = getPlayerTotals(match);
   const target = match.config.targetScore ?? 66;
@@ -178,6 +182,34 @@ export function SechsNimmtTracker({ match }: { match: Match }) {
         }
       >
         <div className="space-y-3.5">
+          <div
+            className="grid grid-cols-2 gap-1.5 rounded-2xl p-1"
+            style={{ backgroundColor: 'var(--bg-surface-muted)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setInputMode('number')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'number' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'number' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Keyboard className="h-3.5 w-3.5" aria-hidden="true" /> Zahl + Schnellbuttons
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputMode('cards')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'cards' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'cards' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" /> Karten antippen (1–7 🐂)
+            </button>
+          </div>
+
           {match.players.map((p) => (
             <div
               key={p.id}
@@ -196,12 +228,22 @@ export function SechsNimmtTracker({ match }: { match: Match }) {
                   Stand: {totals[p.id]} / {target}
                 </span>
               </div>
-              <QuickNumberInput
-                value={scores[p.id] ?? 0}
-                allowNegative={false}
-                quickButtons={HORNOCHSEN_BUTTONS}
-                onChange={(val) => setScores((prev) => ({ ...prev, [p.id]: val }))}
-              />
+              {inputMode === 'cards' ? (
+                <CardTapCalculator
+                  cards={SECHSNIMMT_CARDS}
+                  columns={5}
+                  currentValue={scores[p.id] ?? 0}
+                  hint="Tippe jede genommene Karte nach Hornochsen-Anzahl an"
+                  onChange={(sum) => setScores((prev) => ({ ...prev, [p.id]: sum }))}
+                />
+              ) : (
+                <QuickNumberInput
+                  value={scores[p.id] ?? 0}
+                  allowNegative={false}
+                  quickButtons={HORNOCHSEN_BUTTONS}
+                  onChange={(val) => setScores((prev) => ({ ...prev, [p.id]: val }))}
+                />
+              )}
             </div>
           ))}
         </div>

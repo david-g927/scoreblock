@@ -276,8 +276,23 @@ export function Flip7Tracker({ match }: { match: Match }) {
                   </div>
                 </div>
 
-                {/* Base numeric input + Bust / Freeze */}
-                <div className="mb-2.5 flex items-center gap-2">
+                {/* Base numeric input + quick fine-adjust + Bust / Freeze */}
+                <div className="mb-2.5 flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={e.isBust}
+                    aria-label="Zahlenkarten-Summe um 1 verringern"
+                    onClick={() =>
+                      updateEntry(p.id, (cur) => ({
+                        ...cur,
+                        cards: [],
+                        basePoints: Math.max(0, (cur.cards?.length ? cardsSum : cur.basePoints) - 1),
+                      }))
+                    }
+                    className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-bold disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    −1
+                  </button>
                   <div className="relative flex-1">
                     <input
                       type="number"
@@ -296,6 +311,21 @@ export function Flip7Tracker({ match }: { match: Match }) {
                       className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-right text-base font-bold tabular-nums outline-none focus:border-amber-500 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
                     />
                   </div>
+                  <button
+                    type="button"
+                    disabled={e.isBust}
+                    aria-label="Zahlenkarten-Summe um 1 erhöhen"
+                    onClick={() =>
+                      updateEntry(p.id, (cur) => ({
+                        ...cur,
+                        cards: [],
+                        basePoints: (cur.cards?.length ? cardsSum : cur.basePoints) + 1,
+                      }))
+                    }
+                    className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-sm font-bold disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    +1
+                  </button>
                   <button
                     type="button"
                     onClick={() =>

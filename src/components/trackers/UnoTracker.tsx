@@ -1,17 +1,21 @@
-import { ChevronDown, ChevronUp, Crown, Plus, Trash2 } from 'lucide-react';
+import { Crown, Grid2x2, Keyboard, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { UNO_CARDS } from '../../data/cardDecks';
 import { getPlayerTotals } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { Match, MatchRound, QuickButtonDef } from '../../types/game';
+import { CardTapCalculator } from '../common/CardTapCalculator';
 import { Modal } from '../common/Modal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { QuickNumberInput } from '../common/QuickNumberInput';
 
 const UNO_QUICK_BUTTONS: QuickButtonDef[] = [
-  { id: 'u0', label: '0', op: 'set', value: 0 },
+  { id: 'um1', label: '-1', op: 'add', value: -1 },
+  { id: 'u1', label: '+1', op: 'add', value: 1 },
   { id: 'u5', label: '+5', op: 'add', value: 5 },
   { id: 'u20', label: '+20 (Aktion)', op: 'add', value: 20 },
   { id: 'u50', label: '+50 (Farbwahl/+4)', op: 'add', value: 50 },
+  { id: 'u0', label: '0', op: 'set', value: 0 },
 ];
 
 export function UnoTracker({ match }: { match: Match }) {
@@ -23,7 +27,7 @@ export function UnoTracker({ match }: { match: Match }) {
   const [editingRound, setEditingRound] = useState<MatchRound | null>(null);
   const [winnerId, setWinnerId] = useState<string>(match.players[0]?.id ?? '');
   const [handPoints, setHandPoints] = useState<Record<string, number>>({});
-  const [showCalcFor, setShowCalcFor] = useState<string | null>(null);
+  const [inputMode, setInputMode] = useState<'number' | 'cards'>('number');
 
   const mode = match.config.unoScoringMode ?? 'winner_gains';
   const totals = getPlayerTotals(match);
@@ -32,7 +36,6 @@ export function UnoTracker({ match }: { match: Match }) {
     setEditingRound(null);
     setWinnerId(match.players[0]?.id ?? '');
     setHandPoints(Object.fromEntries(match.players.map((p) => [p.id, 0])));
-    setShowCalcFor(null);
     setModalOpen(true);
   };
 
@@ -40,7 +43,6 @@ export function UnoTracker({ match }: { match: Match }) {
     setEditingRound(r);
     setWinnerId(r.meta?.unoWinnerId ?? match.players[0]?.id ?? '');
     setHandPoints(Object.fromEntries(match.players.map((p) => [p.id, r.scores[p.id] ?? 0])));
-    setShowCalcFor(null);
     setModalOpen(true);
   };
 
@@ -71,13 +73,6 @@ export function UnoTracker({ match }: { match: Match }) {
       });
     }
     setModalOpen(false);
-  };
-
-  const addCardValue = (playerId: string, val: number) => {
-    setHandPoints((prev) => ({
-      ...prev,
-      [playerId]: (prev[playerId] ?? 0) + val,
-    }));
   };
 
   return (
@@ -212,71 +207,75 @@ export function UnoTracker({ match }: { match: Match }) {
           </div>
 
           <div className="space-y-3">
-            <label className="block text-xs font-bold uppercase text-slate-500">
-              Übrige Handkarten der anderen Spieler
-            </label>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-xs font-bold uppercase text-slate-500">
+                Übrige Handkarten der anderen Spieler
+              </label>
+            </div>
+
+            <div
+              className="grid grid-cols-2 gap-1.5 rounded-2xl p-1"
+              style={{ backgroundColor: 'var(--bg-surface-muted)' }}
+            >
+              <button
+                type="button"
+                onClick={() => setInputMode('number')}
+                className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+                style={{
+                  backgroundColor: inputMode === 'number' ? 'var(--bg-surface)' : 'transparent',
+                  color: inputMode === 'number' ? 'var(--text-primary)' : 'var(--text-muted)',
+                }}
+              >
+                <Keyboard className="h-3.5 w-3.5" aria-hidden="true" /> Zahl + Schnellbuttons
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode('cards')}
+                className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+                style={{
+                  backgroundColor: inputMode === 'cards' ? 'var(--bg-surface)' : 'transparent',
+                  color: inputMode === 'cards' ? 'var(--text-primary)' : 'var(--text-muted)',
+                }}
+              >
+                <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" /> Karten antippen (0–+4)
+              </button>
+            </div>
+
             {match.players
               .filter((p) => p.id !== winnerId)
-              .map((p) => {
-                const isCalcOpen = showCalcFor === p.id;
-                return (
-                  <div
-                    key={p.id}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50"
-                  >
-                    <div className="mb-2 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <PlayerAvatar name={p.name} color={p.color} size="sm" />
-                        <span className="font-bold">{p.name}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowCalcFor(isCalcOpen ? null : p.id)}
-                        className="flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400"
-                      >
-                        Karten-Rechner
-                        {isCalcOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                      </button>
+              .map((p) => (
+                <div
+                  key={p.id}
+                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/50"
+                >
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <PlayerAvatar name={p.name} color={p.color} size="sm" />
+                      <span className="font-bold">{p.name}</span>
                     </div>
+                    <span className="font-score text-sm font-bold">
+                      +{handPoints[p.id] ?? 0}
+                    </span>
+                  </div>
 
+                  {inputMode === 'cards' ? (
+                    <CardTapCalculator
+                      cards={UNO_CARDS}
+                      columns={5}
+                      currentValue={handPoints[p.id] ?? 0}
+                      hint="Tippe die übrigen UNO-Karten an"
+                      onChange={(sum) => setHandPoints((prev) => ({ ...prev, [p.id]: sum }))}
+                    />
+                  ) : (
                     <QuickNumberInput
                       value={handPoints[p.id] ?? 0}
                       allowNegative={false}
                       quickButtons={UNO_QUICK_BUTTONS}
                       onChange={(val) => setHandPoints((prev) => ({ ...prev, [p.id]: val }))}
                     />
-
-                    {isCalcOpen && (
-                      <div className="mt-2.5 grid grid-cols-6 gap-1.5 border-t border-slate-200 pt-2.5 dark:border-slate-800">
-                        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-                          <button
-                            key={n}
-                            type="button"
-                            onClick={() => addCardValue(p.id, n)}
-                            className="h-9 rounded-lg border border-slate-200 bg-white text-xs font-bold active:scale-95 dark:border-slate-700 dark:bg-slate-900"
-                          >
-                            +{n}
-                          </button>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => addCardValue(p.id, 20)}
-                          className="col-span-1 h-9 rounded-lg bg-amber-100 text-xs font-extrabold text-amber-800 active:scale-95 dark:bg-amber-900/40 dark:text-amber-300"
-                        >
-                          +20
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => addCardValue(p.id, 50)}
-                          className="col-span-2 h-9 rounded-lg bg-red-100 text-xs font-extrabold text-red-700 active:scale-95 dark:bg-red-900/40 dark:text-red-300"
-                        >
-                          +50 (+4 / Wahl)
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                  )}
+                </div>
+              ))}
           </div>
         </div>
       </Modal>

@@ -1,5 +1,6 @@
-import { AlertCircle, Eye, Plus, Trash2 } from 'lucide-react';
+import { AlertCircle, Eye, Grid2x2, Keyboard, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { SKYJO_CARDS } from '../../data/cardDecks';
 import {
   calcSkyjoRoundScores,
   getPlayerTotals,
@@ -7,6 +8,7 @@ import {
 } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { Match, MatchRound, QuickButtonDef, SkyjoPlayerEntry } from '../../types/game';
+import { CardTapCalculator } from '../common/CardTapCalculator';
 import { Modal } from '../common/Modal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { QuickNumberInput } from '../common/QuickNumberInput';
@@ -14,9 +16,11 @@ import { QuickNumberInput } from '../common/QuickNumberInput';
 const SKYJO_BUTTONS: QuickButtonDef[] = [
   { id: 's_m2', label: '-2', op: 'add', value: -2 },
   { id: 's_m1', label: '-1', op: 'add', value: -1 },
-  { id: 's_0', label: '0', op: 'set', value: 0 },
+  { id: 's_p1', label: '+1', op: 'add', value: 1 },
+  { id: 's_p2', label: '+2', op: 'add', value: 2 },
   { id: 's_p5', label: '+5', op: 'add', value: 5 },
   { id: 's_p10', label: '+10', op: 'add', value: 10 },
+  { id: 's_0', label: '0', op: 'set', value: 0 },
 ];
 
 export function SkyjoTracker({ match }: { match: Match }) {
@@ -27,6 +31,7 @@ export function SkyjoTracker({ match }: { match: Match }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRound, setEditingRound] = useState<MatchRound | null>(null);
   const [entries, setEntries] = useState<Record<string, SkyjoPlayerEntry>>({});
+  const [inputMode, setInputMode] = useState<'number' | 'cards'>('number');
 
   const totals = getPlayerTotals(match);
 
@@ -210,6 +215,35 @@ export function SkyjoTracker({ match }: { match: Match }) {
         }
       >
         <div className="space-y-3.5">
+          {/* Input Mode Switcher: Numbers vs. Tap All Skyjo Cards */}
+          <div
+            className="grid grid-cols-2 gap-1.5 rounded-2xl p-1"
+            style={{ backgroundColor: 'var(--bg-surface-muted)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setInputMode('number')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'number' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'number' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Keyboard className="h-3.5 w-3.5" aria-hidden="true" /> Zahl + Schnellbuttons
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputMode('cards')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'cards' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'cards' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" /> Karten antippen (−2 bis 12)
+            </button>
+          </div>
+
           {suggestDouble && opener && !entries[opener.id]?.doubled && (
             <div className="flex items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
               <div className="flex items-center gap-2 font-semibold">
@@ -282,16 +316,31 @@ export function SkyjoTracker({ match }: { match: Match }) {
                   </button>
                 </div>
 
-                <QuickNumberInput
-                  value={e.rawPoints}
-                  quickButtons={SKYJO_BUTTONS}
-                  onChange={(val) =>
-                    setEntries((prev) => ({
-                      ...prev,
-                      [p.id]: { ...(prev[p.id] ?? { rawPoints: 0 }), rawPoints: val },
-                    }))
-                  }
-                />
+                {inputMode === 'cards' ? (
+                  <CardTapCalculator
+                    cards={SKYJO_CARDS}
+                    columns={5}
+                    currentValue={e.rawPoints}
+                    hint="Tippe jede Karte auf dem Tisch an (−2 bis 12)"
+                    onChange={(sum) =>
+                      setEntries((prev) => ({
+                        ...prev,
+                        [p.id]: { ...(prev[p.id] ?? { rawPoints: 0 }), rawPoints: sum },
+                      }))
+                    }
+                  />
+                ) : (
+                  <QuickNumberInput
+                    value={e.rawPoints}
+                    quickButtons={SKYJO_BUTTONS}
+                    onChange={(val) =>
+                      setEntries((prev) => ({
+                        ...prev,
+                        [p.id]: { ...(prev[p.id] ?? { rawPoints: 0 }), rawPoints: val },
+                      }))
+                    }
+                  />
+                )}
               </div>
             );
           })}

@@ -14,10 +14,11 @@ export interface GameDefinition {
 }
 
 export const DEFAULT_QUICK_BUTTONS: QuickButtonDef[] = [
+  { id: 'm5', label: '-5', op: 'add', value: -5 },
+  { id: 'm1', label: '-1', op: 'add', value: -1 },
   { id: 'p1', label: '+1', op: 'add', value: 1 },
   { id: 'p5', label: '+5', op: 'add', value: 5 },
   { id: 'p10', label: '+10', op: 'add', value: 10 },
-  { id: 'm5', label: '-5', op: 'add', value: -5 },
   { id: 'x2', label: '×2', op: 'mul', value: 2 },
   { id: 'zero', label: '0', op: 'set', value: 0 },
 ];

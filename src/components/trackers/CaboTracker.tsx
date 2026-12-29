@@ -1,18 +1,21 @@
-import { Flame, Megaphone, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Flame, Grid2x2, Keyboard, Megaphone, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CABO_CARDS } from '../../data/cardDecks';
 import { calcCaboRoundScores, getPlayerTotals } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { CaboPlayerEntry, Match, MatchRound, QuickButtonDef } from '../../types/game';
+import { CardTapCalculator } from '../common/CardTapCalculator';
 import { Modal } from '../common/Modal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { QuickNumberInput } from '../common/QuickNumberInput';
 
 const CABO_QUICK_BUTTONS: QuickButtonDef[] = [
-  { id: 'c0', label: '0', op: 'set', value: 0 },
+  { id: 'cm1', label: '-1', op: 'add', value: -1 },
   { id: 'c1', label: '+1', op: 'add', value: 1 },
+  { id: 'c2', label: '+2', op: 'add', value: 2 },
   { id: 'c5', label: '+5', op: 'add', value: 5 },
   { id: 'c10', label: '+10', op: 'add', value: 10 },
-  { id: 'c13', label: '+13', op: 'add', value: 13 },
+  { id: 'c0', label: '0', op: 'set', value: 0 },
 ];
 
 export function CaboTracker({ match }: { match: Match }) {
@@ -23,6 +26,7 @@ export function CaboTracker({ match }: { match: Match }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRound, setEditingRound] = useState<MatchRound | null>(null);
   const [entries, setEntries] = useState<Record<string, CaboPlayerEntry>>({});
+  const [inputMode, setInputMode] = useState<'number' | 'cards'>('number');
 
   const totals = getPlayerTotals(match);
 
@@ -233,6 +237,34 @@ export function CaboTracker({ match }: { match: Match }) {
         }
       >
         <div className="space-y-3.5">
+          <div
+            className="grid grid-cols-2 gap-1.5 rounded-2xl p-1"
+            style={{ backgroundColor: 'var(--bg-surface-muted)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setInputMode('number')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'number' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'number' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Keyboard className="h-3.5 w-3.5" aria-hidden="true" /> Zahl + Schnellbuttons
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputMode('cards')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'cards' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'cards' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" /> Karten antippen (0–13)
+            </button>
+          </div>
+
           {match.players.map((p) => {
             const e = entries[p.id] ?? { rawPoints: 0 };
             const res = preview.updatedEntries[p.id];
@@ -286,17 +318,51 @@ export function CaboTracker({ match }: { match: Match }) {
                   </button>
                 </div>
 
-                <QuickNumberInput
-                  value={e.rawPoints}
-                  allowNegative={false}
-                  quickButtons={CABO_QUICK_BUTTONS}
-                  onChange={(val) =>
-                    setEntries((prev) => ({
-                      ...prev,
-                      [p.id]: { ...(prev[p.id] ?? { rawPoints: 0 }), rawPoints: val },
-                    }))
-                  }
-                />
+                {inputMode === 'cards' ? (
+                  <CardTapCalculator
+                    cards={CABO_CARDS}
+                    columns={7}
+                    currentValue={e.rawPoints}
+                    hint="Tippe deine 4 Karten (0–13) an – 2×12 + 2×13 erkennt Kamikaze automatisch"
+                    onChange={(sum, tappedCards) => {
+                      const vals = tappedCards.map((c) => c.value).sort((a, b) => a - b);
+                      const isKamikaze =
+                        vals.length === 4 &&
+                        vals[0] === 12 &&
+                        vals[1] === 12 &&
+                        vals[2] === 13 &&
+                        vals[3] === 13;
+                      setEntries((prev) => {
+                        const next: Record<string, CaboPlayerEntry> = { ...prev };
+                        if (isKamikaze) {
+                          for (const pl of match.players) {
+                            next[pl.id] = {
+                              ...(prev[pl.id] ?? { rawPoints: 0 }),
+                              kamikaze: pl.id === p.id,
+                            };
+                          }
+                        }
+                        next[p.id] = {
+                          ...(next[p.id] ?? { rawPoints: 0 }),
+                          rawPoints: sum,
+                        };
+                        return next;
+                      });
+                    }}
+                  />
+                ) : (
+                  <QuickNumberInput
+                    value={e.rawPoints}
+                    allowNegative={false}
+                    quickButtons={CABO_QUICK_BUTTONS}
+                    onChange={(val) =>
+                      setEntries((prev) => ({
+                        ...prev,
+                        [p.id]: { ...(prev[p.id] ?? { rawPoints: 0 }), rawPoints: val },
+                      }))
+                    }
+                  />
+                )}
 
                 {res?.resetApplied && (
                   <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">

@@ -1,19 +1,22 @@
-import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Grid2x2, Keyboard, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { PHASE10_CARDS } from '../../data/cardDecks';
 import { PHASE10_PHASES } from '../../data/phase10Phases';
 import { calcPhase10State } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { Match, MatchRound, Phase10PlayerEntry, QuickButtonDef } from '../../types/game';
+import { CardTapCalculator } from '../common/CardTapCalculator';
 import { Modal } from '../common/Modal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { QuickNumberInput } from '../common/QuickNumberInput';
 
 const PHASE10_BUTTONS: QuickButtonDef[] = [
-  { id: 'p10_0', label: '0 (Sieger)', op: 'set', value: 0 },
+  { id: 'p10_m5', label: '-5', op: 'add', value: -5 },
   { id: 'p10_5', label: '+5 (1–9)', op: 'add', value: 5 },
   { id: 'p10_10', label: '+10 (10–12)', op: 'add', value: 10 },
   { id: 'p10_15', label: '+15 (Aussetzen)', op: 'add', value: 15 },
   { id: 'p10_25', label: '+25 (Joker)', op: 'add', value: 25 },
+  { id: 'p10_0', label: '0 (Sieger)', op: 'set', value: 0 },
 ];
 
 export function Phase10Tracker({ match }: { match: Match }) {
@@ -24,6 +27,7 @@ export function Phase10Tracker({ match }: { match: Match }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingRound, setEditingRound] = useState<MatchRound | null>(null);
   const [entries, setEntries] = useState<Record<string, Phase10PlayerEntry>>({});
+  const [inputMode, setInputMode] = useState<'number' | 'cards'>('number');
 
   const totalPhases = match.config.phase10TotalPhases ?? 10;
   const p10State = calcPhase10State(match);
@@ -216,6 +220,34 @@ export function Phase10Tracker({ match }: { match: Match }) {
         }
       >
         <div className="space-y-3.5">
+          <div
+            className="grid grid-cols-2 gap-1.5 rounded-2xl p-1"
+            style={{ backgroundColor: 'var(--bg-surface-muted)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setInputMode('number')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'number' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'number' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Keyboard className="h-3.5 w-3.5" aria-hidden="true" /> Zahl + Schnellbuttons
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputMode('cards')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'cards' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'cards' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" /> Karten antippen
+            </button>
+          </div>
+
           {match.players.map((p) => {
             const e = entries[p.id] ?? { penaltyPoints: 0, phaseCompleted: false };
             const curPhaseNum = Math.min(totalPhases, p10State[p.id]?.phase ?? 1);
@@ -255,17 +287,32 @@ export function Phase10Tracker({ match }: { match: Match }) {
                   </button>
                 </div>
 
-                <QuickNumberInput
-                  value={e.penaltyPoints}
-                  allowNegative={false}
-                  quickButtons={PHASE10_BUTTONS}
-                  onChange={(val) =>
-                    setEntries((prev) => ({
-                      ...prev,
-                      [p.id]: { ...e, penaltyPoints: val },
-                    }))
-                  }
-                />
+                {inputMode === 'cards' ? (
+                  <CardTapCalculator
+                    cards={PHASE10_CARDS}
+                    columns={5}
+                    currentValue={e.penaltyPoints}
+                    hint="Tippe jede übrige Handkarte an"
+                    onChange={(sum) =>
+                      setEntries((prev) => ({
+                        ...prev,
+                        [p.id]: { ...e, penaltyPoints: sum },
+                      }))
+                    }
+                  />
+                ) : (
+                  <QuickNumberInput
+                    value={e.penaltyPoints}
+                    allowNegative={false}
+                    quickButtons={PHASE10_BUTTONS}
+                    onChange={(val) =>
+                      setEntries((prev) => ({
+                        ...prev,
+                        [p.id]: { ...e, penaltyPoints: val },
+                      }))
+                    }
+                  />
+                )}
               </div>
             );
           })}

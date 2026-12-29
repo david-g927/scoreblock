@@ -1,18 +1,22 @@
-import { Crown, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Crown, Grid2x2, Keyboard, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { ROMME_CARDS } from '../../data/cardDecks';
 import { getPlayerTotals } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { Match, MatchRound, QuickButtonDef } from '../../types/game';
+import { CardTapCalculator } from '../common/CardTapCalculator';
 import { Modal } from '../common/Modal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
 import { QuickNumberInput } from '../common/QuickNumberInput';
 
 const ROMME_BUTTONS: QuickButtonDef[] = [
-  { id: 'r0', label: '0', op: 'set', value: 0 },
+  { id: 'rm1', label: '-1', op: 'add', value: -1 },
+  { id: 'r1', label: '+1', op: 'add', value: 1 },
   { id: 'r5', label: '+5', op: 'add', value: 5 },
-  { id: 'r10', label: '+10 (Bild/Ass)', op: 'add', value: 10 },
+  { id: 'r10', label: '+10 (Bild)', op: 'add', value: 10 },
+  { id: 'r11', label: '+11 (Ass)', op: 'add', value: 11 },
   { id: 'r20', label: '+20 (Joker)', op: 'add', value: 20 },
-  { id: 'rx2', label: '×2', op: 'mul', value: 2 },
+  { id: 'r0', label: '0', op: 'set', value: 0 },
 ];
 
 export function RommeTracker({ match }: { match: Match }) {
@@ -25,6 +29,7 @@ export function RommeTracker({ match }: { match: Match }) {
   const [winnerId, setWinnerId] = useState<string>('');
   const [handRomme, setHandRomme] = useState(false);
   const [rawScores, setRawScores] = useState<Record<string, number>>({});
+  const [inputMode, setInputMode] = useState<'number' | 'cards'>('number');
 
   const totals = getPlayerTotals(match);
 
@@ -180,6 +185,34 @@ export function RommeTracker({ match }: { match: Match }) {
         }
       >
         <div className="space-y-4">
+          <div
+            className="grid grid-cols-2 gap-1.5 rounded-2xl p-1"
+            style={{ backgroundColor: 'var(--bg-surface-muted)' }}
+          >
+            <button
+              type="button"
+              onClick={() => setInputMode('number')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'number' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'number' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Keyboard className="h-3.5 w-3.5" aria-hidden="true" /> Zahl + Schnellbuttons
+            </button>
+            <button
+              type="button"
+              onClick={() => setInputMode('cards')}
+              className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition-colors"
+              style={{
+                backgroundColor: inputMode === 'cards' ? 'var(--bg-surface)' : 'transparent',
+                color: inputMode === 'cards' ? 'var(--text-primary)' : 'var(--text-muted)',
+              }}
+            >
+              <Grid2x2 className="h-3.5 w-3.5" aria-hidden="true" /> Karten antippen (2–Joker)
+            </button>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5">
               {match.players.map((p) => (
@@ -238,13 +271,22 @@ export function RommeTracker({ match }: { match: Match }) {
                       {isWin ? 'Sieger (0)' : finalPts}
                     </span>
                   </div>
-                  {!isWin && (
-                    <QuickNumberInput
-                      value={raw}
-                      quickButtons={ROMME_BUTTONS}
-                      onChange={(val) => setRawScores((prev) => ({ ...prev, [p.id]: val }))}
-                    />
-                  )}
+                  {!isWin &&
+                    (inputMode === 'cards' ? (
+                      <CardTapCalculator
+                        cards={ROMME_CARDS}
+                        columns={7}
+                        currentValue={raw}
+                        hint="Tippe die übrigen Handkarten an"
+                        onChange={(sum) => setRawScores((prev) => ({ ...prev, [p.id]: sum }))}
+                      />
+                    ) : (
+                      <QuickNumberInput
+                        value={raw}
+                        quickButtons={ROMME_BUTTONS}
+                        onChange={(val) => setRawScores((prev) => ({ ...prev, [p.id]: val }))}
+                      />
+                    ))}
                 </div>
               );
             })}
