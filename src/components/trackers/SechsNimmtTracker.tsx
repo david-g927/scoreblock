@@ -238,6 +238,7 @@ export function SechsNimmtTracker({ match }: { match: Match }) {
                 />
               ) : (
                 <QuickNumberInput
+                  label={p.name}
                   value={scores[p.id] ?? 0}
                   allowNegative={false}
                   quickButtons={HORNOCHSEN_BUTTONS}

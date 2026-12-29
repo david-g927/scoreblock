@@ -5,6 +5,7 @@ import { useStore } from '../../store/useStore';
 import type { Flip7PlayerEntry, Match, MatchRound } from '../../types/game';
 import { Modal } from '../common/Modal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
+import { TouchNumberInput } from '../common/TouchNumberInput';
 
 const PLUS_MODS = [2, 4, 6, 8, 10];
 const NUMBER_CARDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
@@ -294,17 +295,18 @@ export function Flip7Tracker({ match }: { match: Match }) {
                     −1
                   </button>
                   <div className="relative flex-1">
-                    <input
-                      type="number"
-                      min={0}
+                    <TouchNumberInput
+                      label={`${p.name} – Zahlenkarten`}
+                      value={e.cards && e.cards.length > 0 ? cardsSum : e.basePoints}
                       disabled={e.isBust}
-                      value={e.cards && e.cards.length > 0 ? cardsSum : e.basePoints === 0 ? '' : e.basePoints}
+                      min={0}
+                      align="right"
                       placeholder="Zahlenkarten-Summe"
-                      onChange={(ev) =>
+                      onChange={(val) =>
                         updateEntry(p.id, (cur) => ({
                           ...cur,
                           cards: [],
-                          basePoints: Math.max(0, Number(ev.target.value) || 0),
+                          basePoints: Math.max(0, val ?? 0),
                           isBust: false,
                         }))
                       }

@@ -4,6 +4,7 @@ import { DEFAULT_QUICK_BUTTONS, getBuiltInGame, PLAYER_COLORS } from '../../data
 import { useStore } from '../../store/useStore';
 import type { CustomTemplate, GameConfig, MatchPlayer } from '../../types/game';
 import { PlayerAvatar } from '../common/PlayerAvatar';
+import { TouchNumberInput } from '../common/TouchNumberInput';
 import { useToast } from '../../store/useToast';
 
 interface MatchSetupViewProps {
@@ -395,13 +396,14 @@ export function MatchSetupView({
               <label className="text-sm text-slate-700 dark:text-slate-300">
                 Zielpunktzahl / Spielende ab
               </label>
-              <input
-                type="number"
-                value={config.targetScore ?? ''}
+              <TouchNumberInput
+                label="Zielpunktzahl"
+                align="right"
+                value={config.targetScore ?? null}
                 placeholder="Kein Limit"
-                onChange={(e) =>
+                onChange={(n) =>
                   patchConfig({
-                    targetScore: e.target.value ? Number(e.target.value) : undefined,
+                    targetScore: n && n > 0 ? n : undefined,
                   })
                 }
                 className="w-28 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right text-sm font-bold tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950"
@@ -415,10 +417,12 @@ export function MatchSetupView({
               <label className="text-sm text-slate-700 dark:text-slate-300">
                 Flip-7-Bonus (7 verschiedene Zahlen)
               </label>
-              <input
-                type="number"
+              <TouchNumberInput
+                label="Flip-7-Bonus"
+                align="right"
+                showZero
                 value={config.flip7Bonus ?? 15}
-                onChange={(e) => patchConfig({ flip7Bonus: Number(e.target.value) || 0 })}
+                onChange={(n) => patchConfig({ flip7Bonus: n ?? 0 })}
                 className="w-24 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right text-sm font-bold tabular-nums dark:border-slate-700 dark:bg-slate-950"
               />
             </div>
@@ -451,10 +455,12 @@ export function MatchSetupView({
                 <label className="text-sm text-slate-700 dark:text-slate-300">
                   Strafe bei falscher Cabo-Ansage
                 </label>
-                <input
-                  type="number"
+                <TouchNumberInput
+                  label="Strafe bei falscher Cabo-Ansage"
+                  align="right"
+                  showZero
                   value={config.caboFailedPenalty ?? 10}
-                  onChange={(e) => patchConfig({ caboFailedPenalty: Number(e.target.value) || 0 })}
+                  onChange={(n) => patchConfig({ caboFailedPenalty: n ?? 0 })}
                   className="w-24 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right text-sm font-bold tabular-nums dark:border-slate-700 dark:bg-slate-950"
                 />
               </div>
@@ -509,14 +515,16 @@ export function MatchSetupView({
           {gameId === 'phase10' && (
             <div className="flex items-center justify-between gap-3">
               <label className="text-sm text-slate-700 dark:text-slate-300">Anzahl Phasen</label>
-              <input
-                type="number"
+              <TouchNumberInput
+                label="Anzahl Phasen"
+                align="right"
                 min={1}
                 max={10}
+                showZero
                 value={config.phase10TotalPhases ?? 10}
-                onChange={(e) =>
+                onChange={(n) =>
                   patchConfig({
-                    phase10TotalPhases: Math.min(10, Math.max(1, Number(e.target.value) || 10)),
+                    phase10TotalPhases: Math.min(10, Math.max(1, n || 10)),
                   })
                 }
                 className="w-24 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right text-sm font-bold tabular-nums dark:border-slate-700 dark:bg-slate-950"
@@ -600,19 +608,23 @@ export function MatchSetupView({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="mb-1 block text-xs text-slate-500">Sieg-Bonus</label>
-                <input
-                  type="number"
+                <TouchNumberInput
+                  label="Skip-Bo Sieg-Bonus"
+                  align="right"
+                  showZero
                   value={config.skipboWinBonus ?? 25}
-                  onChange={(e) => patchConfig({ skipboWinBonus: Number(e.target.value) || 0 })}
+                  onChange={(n) => patchConfig({ skipboWinBonus: n ?? 0 })}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right text-sm font-bold dark:border-slate-700 dark:bg-slate-950"
                 />
               </div>
               <div>
                 <label className="mb-1 block text-xs text-slate-500">Pkt. pro Gegnerkarte</label>
-                <input
-                  type="number"
+                <TouchNumberInput
+                  label="Skip-Bo Punkte pro Gegnerkarte"
+                  align="right"
+                  showZero
                   value={config.skipboCardPoints ?? 5}
-                  onChange={(e) => patchConfig({ skipboCardPoints: Number(e.target.value) || 0 })}
+                  onChange={(n) => patchConfig({ skipboCardPoints: n ?? 0 })}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-right text-sm font-bold dark:border-slate-700 dark:bg-slate-950"
                 />
               </div>

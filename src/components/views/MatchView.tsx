@@ -28,6 +28,7 @@ import { RoundChart } from '../common/RoundChart';
 import { ScoreboardHeader } from '../common/ScoreboardHeader';
 import { ShareMatchModal } from '../common/ShareMatchModal';
 import { TableToolsModal } from '../common/TableToolsModal';
+import { TouchNumberInput } from '../common/TouchNumberInput';
 import { useToast } from '../../store/useToast';
 import { Blitz31Tracker } from '../trackers/Blitz31Tracker';
 import { CaboTracker } from '../trackers/CaboTracker';
@@ -591,11 +592,12 @@ export function MatchView({ matchId, onBack, onRematch }: MatchViewProps) {
                   Zielpunktzahl (leer = kein Limit)
                 </label>
                 <div className="flex items-center gap-1.5">
-                  <input
+                  <TouchNumberInput
                     id="edit-target-score"
-                    type="number"
-                    value={targetDraft}
-                    onChange={(e) => setTargetDraft(e.target.value)}
+                    label="Zielpunktzahl"
+                    align="right"
+                    value={targetDraft ? Number(targetDraft) : null}
+                    onChange={(n) => setTargetDraft(n && n > 0 ? String(n) : '')}
                     placeholder="–"
                     className="sb-input font-score w-24 px-2.5 py-1.5 text-right text-sm font-bold"
                   />

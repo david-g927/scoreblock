@@ -2,6 +2,7 @@ import type {
   AuthUser,
   CustomTemplate,
   DesignStyle,
+  KeypadMode,
   Match,
   PlayerGroup,
   PlayerProfile,
@@ -51,6 +52,7 @@ export function readPreferencesCookie(): Partial<UserSettings> | null {
     const parsed = JSON.parse(raw) as Partial<UserSettings>;
     const validTheme: ThemeMode[] = ['system', 'light', 'dark'];
     const validDesign: DesignStyle[] = ['tabletop', 'studio', 'arcade'];
+    const validKeypad: KeypadMode[] = ['auto', 'always', 'system'];
     const out: Partial<UserSettings> = {};
     if (parsed.theme && validTheme.includes(parsed.theme)) out.theme = parsed.theme;
     if (parsed.designStyle && validDesign.includes(parsed.designStyle)) {
@@ -58,6 +60,9 @@ export function readPreferencesCookie(): Partial<UserSettings> | null {
     }
     if (typeof parsed.wakeLockEnabled === 'boolean') {
       out.wakeLockEnabled = parsed.wakeLockEnabled;
+    }
+    if (parsed.keypadMode && validKeypad.includes(parsed.keypadMode)) {
+      out.keypadMode = parsed.keypadMode;
     }
     return out;
   } catch {

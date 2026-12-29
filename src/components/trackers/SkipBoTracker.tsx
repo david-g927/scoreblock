@@ -5,6 +5,7 @@ import { useStore } from '../../store/useStore';
 import type { Match, MatchRound } from '../../types/game';
 import { Modal } from '../common/Modal';
 import { PlayerAvatar } from '../common/PlayerAvatar';
+import { TouchNumberInput } from '../common/TouchNumberInput';
 
 export function SkipBoTracker({ match }: { match: Match }) {
   const addRound = useStore((s) => s.addRound);
@@ -230,14 +231,16 @@ export function SkipBoTracker({ match }: { match: Match }) {
                       >
                         <Minus className="h-4 w-4" />
                       </button>
-                      <input
-                        type="number"
+                      <TouchNumberInput
+                        label={`${p.name} – Stock-Karten`}
                         min={0}
+                        showZero
+                        align="center"
                         value={count}
-                        onChange={(e) =>
+                        onChange={(n) =>
                           setRemainingCards((prev) => ({
                             ...prev,
-                            [p.id]: Math.max(0, Number(e.target.value) || 0),
+                            [p.id]: Math.max(0, n ?? 0),
                           }))
                         }
                         className="h-9 w-14 rounded-xl border border-slate-200 bg-white text-center text-sm font-extrabold tabular-nums dark:border-slate-700 dark:bg-slate-900"

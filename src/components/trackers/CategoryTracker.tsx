@@ -1,6 +1,7 @@
 import { getPlayerTotals } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { Match } from '../../types/game';
+import { TouchNumberInput } from '../common/TouchNumberInput';
 
 interface CategoryTrackerProps {
   match: Match;
@@ -63,21 +64,14 @@ export function CategoryTracker({ match }: CategoryTrackerProps) {
                   const val = match.categoryScores?.[cat.id]?.[p.id];
                   return (
                     <td key={p.id} className="px-2 py-2">
-                      <input
-                        type="number"
-                        aria-label={`${cat.name} für ${p.name}`}
+                      <TouchNumberInput
+                        label={`${cat.name} für ${p.name}`}
+                        allowNegative
+                        showZero
                         disabled={match.status !== 'active'}
-                        value={val ?? ''}
+                        value={val ?? null}
                         placeholder="–"
-                        onChange={(e) => {
-                          const raw = e.target.value;
-                          setCategoryScore(
-                            match.id,
-                            cat.id,
-                            p.id,
-                            raw === '' ? null : Number(raw),
-                          );
-                        }}
+                        onChange={(n) => setCategoryScore(match.id, cat.id, p.id, n)}
                         className="sb-input font-score w-full px-2 py-2 text-center text-sm font-bold"
                       />
                     </td>

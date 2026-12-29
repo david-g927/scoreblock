@@ -268,6 +268,7 @@ export function UnoTracker({ match }: { match: Match }) {
                     />
                   ) : (
                     <QuickNumberInput
+                      label={p.name}
                       value={handPoints[p.id] ?? 0}
                       allowNegative={false}
                       quickButtons={UNO_QUICK_BUTTONS}

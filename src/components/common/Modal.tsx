@@ -34,7 +34,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, wide }
       }}
     >
       <div
-        className={`sb-modal-panel flex max-h-[92dvh] w-full flex-col rounded-t-3xl border sm:rounded-3xl ${
+        className={`sb-modal-panel flex max-h-[90svh] w-full flex-col rounded-t-3xl border sm:rounded-3xl ${
           wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'
         }`}
         style={{

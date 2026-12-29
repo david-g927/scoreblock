@@ -16,6 +16,7 @@ export function AccountSyncEffect() {
   const theme = useStore((s) => s.theme);
   const designStyle = useStore((s) => s.designStyle);
   const wakeLockEnabled = useStore((s) => s.wakeLockEnabled);
+  const keypadMode = useStore((s) => s.keypadMode);
   const authUser = useStore((s) => s.authUser);
 
   const importBackup = useStore((s) => s.importBackup);
@@ -125,7 +126,7 @@ export function AccountSyncEffect() {
 
   // 2. Keep preferences cookie updated + push account data to server when logged in
   useEffect(() => {
-    const currentSettings = { theme, designStyle, wakeLockEnabled };
+    const currentSettings = { theme, designStyle, wakeLockEnabled, keypadMode };
     savePreferencesCookie(currentSettings);
 
     if (!authUser || hydratedUserIdRef.current !== authUser.id) return;
@@ -159,6 +160,7 @@ export function AccountSyncEffect() {
     theme,
     designStyle,
     wakeLockEnabled,
+    keypadMode,
     setServerSyncStatus,
   ]);
 

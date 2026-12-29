@@ -4,10 +4,12 @@ import {
   CloudOff,
   Download,
   KeyRound,
+  Keyboard,
   LogIn,
   LogOut,
   Monitor,
   Moon,
+  Smartphone,
   Sun,
   Trash2,
   Upload,
@@ -18,7 +20,7 @@ import { useRef, useState } from 'react';
 import { changeAccountPassword, logoutAccount } from '../../services/api';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../../store/useToast';
-import type { AppBackupData, DesignStyle, ThemeMode } from '../../types/game';
+import type { AppBackupData, DesignStyle, KeypadMode, ThemeMode } from '../../types/game';
 import { AuthModal } from '../common/AuthModal';
 
 interface DesignOption {
@@ -60,6 +62,8 @@ export function SettingsView() {
   const setDesignStyle = useStore((s) => s.setDesignStyle);
   const wakeLockEnabled = useStore((s) => s.wakeLockEnabled);
   const setWakeLockEnabled = useStore((s) => s.setWakeLockEnabled);
+  const keypadMode = useStore((s) => s.keypadMode);
+  const setKeypadMode = useStore((s) => s.setKeypadMode);
   const exportBackup = useStore((s) => s.exportBackup);
   const importBackup = useStore((s) => s.importBackup);
   const resetAllData = useStore((s) => s.resetAllData);
@@ -388,7 +392,7 @@ export function SettingsView() {
       </section>
 
       {/* Table Comfort */}
-      <section className="sb-surface space-y-3 p-4">
+      <section className="sb-surface space-y-4 p-4">
         <h2 className="font-display text-base font-bold">Spieltisch-Komfort</h2>
         <label className="flex cursor-pointer items-center justify-between gap-3">
           <div>
@@ -404,6 +408,43 @@ export function SettingsView() {
             className="h-5 w-5 accent-[var(--accent)]"
           />
         </label>
+
+        <div className="border-t pt-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="text-sm font-semibold">Zahlen-Tastenfeld (Touch)</div>
+          <p className="mt-0.5 text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+            Verwendet auf Handy &amp; Tablet ein eigenes In-App-Zahlenfeld statt der
+            Gerätetastatur – verhindert iOS-Zoom und Ruckeln. Am Laptop bleibt die normale Tastatur
+            aktiv.
+          </p>
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
+            {(
+              [
+                ['auto', 'Auto (Touch)', Smartphone],
+                ['always', 'Immer', Keyboard],
+                ['system', 'System', Monitor],
+              ] as [KeypadMode, string, typeof Smartphone][]
+            ).map(([id, label, Icon]) => {
+              const active = keypadMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setKeypadMode(id)}
+                  className="flex flex-col items-center gap-1.5 rounded-xl border py-2.5 text-xs font-bold transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--accent-soft)' : 'var(--bg-surface-muted)',
+                    borderColor: active ? 'var(--accent)' : 'var(--border-subtle)',
+                    color: active ? 'var(--accent-soft-text)' : 'var(--text-secondary)',
+                  }}
+                >
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
       {/* Backup Export / Import */}

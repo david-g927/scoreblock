@@ -301,6 +301,7 @@ export function GeneralTracker({ match }: GeneralTrackerProps) {
                 </span>
               </div>
               <QuickNumberInput
+                label={p.name}
                 value={draftScores[p.id] ?? 0}
                 onChange={(val) => setDraftScores((prev) => ({ ...prev, [p.id]: val }))}
                 quickButtons={quickButtons}

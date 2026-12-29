@@ -2,6 +2,7 @@ import { Minus, Plus } from 'lucide-react';
 import { calcSevenWondersTotal } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { Match, SevenWondersPlayerSheet } from '../../types/game';
+import { TouchNumberInput } from '../common/TouchNumberInput';
 
 const DIRECT_CATEGORIES: {
   key: keyof SevenWondersPlayerSheet;
@@ -84,21 +85,20 @@ export function SevenWondersTracker({ match }: { match: Match }) {
                   const val = match.sevenWondersState?.[p.id]?.[cat.key] ?? 0;
                   return (
                     <td key={p.id} className="px-2 py-2">
-                      <input
-                        type="number"
-                        aria-label={`${cat.label} für ${p.name}`}
+                      <TouchNumberInput
+                        label={`${cat.label} für ${p.name}`}
+                        allowNegative={Boolean(cat.allowNegative)}
                         disabled={readOnly}
-                        value={val === 0 ? '' : val}
+                        value={val}
                         placeholder="0"
-                        onChange={(e) => {
-                          const raw = Number(e.target.value) || 0;
+                        onChange={(n) =>
                           setSevenWondersField(
                             match.id,
                             p.id,
                             cat.key,
-                            cat.allowNegative ? raw : Math.max(0, raw),
-                          );
-                        }}
+                            cat.allowNegative ? (n ?? 0) : Math.max(0, n ?? 0),
+                          )
+                        }
                         className="sb-input font-score w-full px-2 py-2 text-center text-sm font-bold"
                       />
                     </td>

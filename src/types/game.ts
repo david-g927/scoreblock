@@ -264,6 +264,8 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 
 export type DesignStyle = 'tabletop' | 'studio' | 'arcade';
 
+export type KeypadMode = 'auto' | 'always' | 'system';
+
 export interface AuthUser {
   id: string;
   username: string;
@@ -273,6 +275,7 @@ export interface UserSettings {
   theme: ThemeMode;
   designStyle: DesignStyle;
   wakeLockEnabled: boolean;
+  keypadMode?: KeypadMode;
 }
 
 export interface AppBackupData {

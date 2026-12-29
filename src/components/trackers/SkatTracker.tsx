@@ -4,6 +4,7 @@ import { calcSkatGameValue, calcSkatRoundScores, getPlayerTotals } from '../../e
 import { useStore } from '../../store/useStore';
 import type { Match, MatchRound, SkatRoundMeta } from '../../types/game';
 import { Modal } from '../common/Modal';
+import { TouchNumberInput } from '../common/TouchNumberInput';
 
 export function SkatTracker({ match }: { match: Match }) {
   const addRound = useStore((s) => s.addRound);
@@ -380,10 +381,13 @@ export function SkatTracker({ match }: { match: Match }) {
                   <label className="mb-1 block text-xs font-semibold text-slate-500">
                     Punkte direkt (negativ bei Verlust)
                   </label>
-                  <input
-                    type="number"
+                  <TouchNumberInput
+                    label="Skat – Punkte direkt"
+                    allowNegative
+                    showZero
+                    align="right"
                     value={directPoints}
-                    onChange={(e) => setDirectPoints(Number(e.target.value) || 0)}
+                    onChange={(n) => setDirectPoints(n ?? 0)}
                     className="h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-right text-xl font-extrabold tabular-nums dark:border-slate-700 dark:bg-slate-950"
                   />
                 </div>
@@ -529,14 +533,16 @@ export function SkatTracker({ match }: { match: Match }) {
                   className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-950"
                 >
                   <span className="font-bold">{p.name}</span>
-                  <input
-                    type="number"
+                  <TouchNumberInput
+                    label={`${p.name} – Ramsch-Augen`}
                     min={0}
+                    showZero
+                    align="right"
                     value={ramschPoints[p.id] ?? 0}
-                    onChange={(e) =>
+                    onChange={(n) =>
                       setRamschPoints((prev) => ({
                         ...prev,
-                        [p.id]: Math.max(0, Number(e.target.value) || 0),
+                        [p.id]: Math.max(0, n ?? 0),
                       }))
                     }
                     className="w-24 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-right font-bold tabular-nums dark:border-slate-700 dark:bg-slate-900"

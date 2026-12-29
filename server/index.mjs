@@ -73,10 +73,12 @@ function sanitizeSettings(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const allowedThemes = new Set(['system', 'light', 'dark']);
   const allowedDesigns = new Set(['tabletop', 'studio', 'arcade']);
+  const allowedKeypads = new Set(['auto', 'always', 'system']);
   const out = {};
   if (allowedThemes.has(raw.theme)) out.theme = raw.theme;
   if (allowedDesigns.has(raw.designStyle)) out.designStyle = raw.designStyle;
   if (typeof raw.wakeLockEnabled === 'boolean') out.wakeLockEnabled = raw.wakeLockEnabled;
+  if (allowedKeypads.has(raw.keypadMode)) out.keypadMode = raw.keypadMode;
   return Object.keys(out).length > 0 ? out : null;
 }
 

@@ -1,6 +1,8 @@
-import { Calculator } from 'lucide-react';
+import { Calculator, Grid3x3 } from 'lucide-react';
 import { useState } from 'react';
 import { evaluateScoreExpression } from '../../engine/calculator';
+import { useCustomKeypadEnabled } from '../../hooks/useCustomKeypad';
+import { useKeypad } from '../../store/useKeypad';
 import type { QuickButtonDef } from '../../types/game';
 
 interface QuickNumberInputProps {
@@ -10,6 +12,7 @@ interface QuickNumberInputProps {
   allowNegative?: boolean;
   placeholder?: string;
   compact?: boolean;
+  label?: string;
 }
 
 export function QuickNumberInput({
@@ -19,7 +22,9 @@ export function QuickNumberInput({
   allowNegative = true,
   placeholder = '0',
   compact = false,
+  label = 'Punkte',
 }: QuickNumberInputProps) {
+  const useCustomKeypad = useCustomKeypadEnabled();
   const [expr, setExpr] = useState<string>(value === 0 ? '' : String(value));
   const [editingText, setEditingText] = useState(false);
 
@@ -61,46 +66,79 @@ export function QuickNumberInput({
           </button>
         )}
         <div className="relative flex-1">
-          <input
-            type="text"
-            inputMode="text"
-            aria-label="Punkte eingeben"
-            value={displayed}
-            placeholder={placeholder}
-            onFocus={() => {
-              setEditingText(true);
-              setExpr(value === 0 ? '' : String(value));
-            }}
-            onChange={(e) => {
-              const raw = e.target.value;
-              setEditingText(true);
-              setExpr(raw);
-              const parsed = evaluateScoreExpression(raw);
-              if (parsed !== null) {
-                onChange(allowNegative ? parsed : Math.max(0, parsed));
-              } else if (raw.trim() === '') {
-                onChange(0);
+          {useCustomKeypad ? (
+            <button
+              type="button"
+              aria-label={`${label} eingeben (Tastenfeld öffnen)`}
+              onClick={() =>
+                useKeypad.getState().open({
+                  label,
+                  initialValue: value,
+                  allowNegative,
+                  quickButtons,
+                  onChange: (next) => commitValue(next),
+                })
               }
-            }}
-            onBlur={() => {
-              const parsed = evaluateScoreExpression(expr);
-              if (parsed !== null) {
-                commitValue(parsed);
-              } else {
-                setEditingText(false);
-              }
-            }}
-            className={`sb-input font-score w-full px-3.5 text-right font-bold ${
-              compact ? 'h-10 text-base' : 'h-11 text-lg'
-            }`}
-          />
-          {isExpression && evaluated !== null && (
-            <span
-              className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md px-1.5 py-0.5 font-score text-xs font-semibold"
-              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-soft-text)' }}
+              className={`sb-input font-score flex w-full touch-manipulation items-center justify-between px-3.5 font-bold ${
+                compact ? 'h-10 text-base' : 'h-11 text-lg'
+              }`}
             >
-              <Calculator className="h-3 w-3" aria-hidden="true" />= {evaluated}
-            </span>
+              <Grid3x3
+                className="h-4 w-4 shrink-0 opacity-45"
+                aria-hidden="true"
+                style={{ color: 'var(--text-muted)' }}
+              />
+              <span
+                className="truncate text-right"
+                style={value === 0 ? { color: 'var(--text-muted)', fontWeight: 500 } : undefined}
+              >
+                {value === 0 ? placeholder : value}
+              </span>
+            </button>
+          ) : (
+            <>
+              <input
+                type="text"
+                inputMode="text"
+                aria-label={`${label} eingeben`}
+                value={displayed}
+                placeholder={placeholder}
+                onFocus={() => {
+                  setEditingText(true);
+                  setExpr(value === 0 ? '' : String(value));
+                }}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setEditingText(true);
+                  setExpr(raw);
+                  const parsed = evaluateScoreExpression(raw);
+                  if (parsed !== null) {
+                    onChange(allowNegative ? parsed : Math.max(0, parsed));
+                  } else if (raw.trim() === '') {
+                    onChange(0);
+                  }
+                }}
+                onBlur={() => {
+                  const parsed = evaluateScoreExpression(expr);
+                  if (parsed !== null) {
+                    commitValue(parsed);
+                  } else {
+                    setEditingText(false);
+                  }
+                }}
+                className={`sb-input font-score w-full px-3.5 text-right font-bold ${
+                  compact ? 'h-10 text-base' : 'h-11 text-lg'
+                }`}
+              />
+              {isExpression && evaluated !== null && (
+                <span
+                  className="pointer-events-none absolute left-3 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-md px-1.5 py-0.5 font-score text-xs font-semibold"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-soft-text)' }}
+                >
+                  <Calculator className="h-3 w-3" aria-hidden="true" />= {evaluated}
+                </span>
+              )}
+            </>
           )}
         </div>
       </div>

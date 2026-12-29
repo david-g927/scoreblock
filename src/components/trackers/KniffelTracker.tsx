@@ -4,6 +4,7 @@ import { calcKniffelSummary } from '../../engine/scoring';
 import { useStore } from '../../store/useStore';
 import type { KniffelFieldKey, Match } from '../../types/game';
 import { Modal } from '../common/Modal';
+import { TouchNumberInput } from '../common/TouchNumberInput';
 
 interface KniffelRowDef {
   key: KniffelFieldKey;
@@ -291,13 +292,14 @@ export function KniffelTracker({ match }: { match: Match }) {
             ) : (
               <div className="space-y-3">
                 <div className="flex gap-2">
-                  <input
-                    type="number"
+                  <TouchNumberInput
+                    label={`${editingPlayer?.name ?? ''} – ${editing.row.label}`}
                     min={0}
                     max={30}
-                    autoFocus
-                    value={customVal}
-                    onChange={(e) => setCustomVal(e.target.value)}
+                    align="right"
+                    autoFocusOnDesktop
+                    value={customVal === '' ? null : Number(customVal)}
+                    onChange={(val) => setCustomVal(val === null ? '' : String(val))}
                     placeholder="Augensumme (5–30)"
                     className="h-12 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 text-right text-xl font-extrabold tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-950"
                   />

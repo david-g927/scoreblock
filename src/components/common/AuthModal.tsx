@@ -56,6 +56,7 @@ export function AuthModal({ open, initialMode = 'login', onClose }: AuthModalPro
             theme: state.theme,
             designStyle: state.designStyle,
             wakeLockEnabled: state.wakeLockEnabled,
+            keypadMode: state.keypadMode,
           },
         });
         setAuthUser(res.user);

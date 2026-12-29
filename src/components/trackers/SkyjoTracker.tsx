@@ -331,6 +331,7 @@ export function SkyjoTracker({ match }: { match: Match }) {
                   />
                 ) : (
                   <QuickNumberInput
+                    label={p.name}
                     value={e.rawPoints}
                     quickButtons={SKYJO_BUTTONS}
                     onChange={(val) =>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { NumericKeypadHost } from './components/common/NumericKeypadHost';
 import { ToastHost } from './components/common/Toast';
 import { AccountSyncEffect } from './components/layout/AccountSyncEffect';
 import { AppShell, type NavTab } from './components/layout/AppShell';
@@ -77,6 +78,7 @@ export function App() {
       <ThemeEffect />
       <AccountSyncEffect />
       <ToastHost />
+      <NumericKeypadHost />
       <AppShell
         activeTab={activeTab}
         hideNav={hideNav}

@@ -7,6 +7,7 @@ import type {
   CustomTemplate,
   DesignStyle,
   GameConfig,
+  KeypadMode,
   KniffelFieldKey,
   Match,
   MatchPlayer,
@@ -57,6 +58,7 @@ interface ScoreBlockStore {
   theme: ThemeMode;
   designStyle: DesignStyle;
   wakeLockEnabled: boolean;
+  keypadMode: KeypadMode;
   authUser: AuthUser | null;
   authChecked: boolean;
   serverSyncStatus: 'connecting' | 'synced' | 'offline' | 'local';
@@ -140,6 +142,7 @@ interface ScoreBlockStore {
   setTheme: (theme: ThemeMode) => void;
   setDesignStyle: (style: DesignStyle) => void;
   setWakeLockEnabled: (enabled: boolean) => void;
+  setKeypadMode: (mode: KeypadMode) => void;
   applySettings: (settings: Partial<UserSettings>) => void;
   exportBackup: () => AppBackupData;
   importBackup: (data: AppBackupData, mode?: 'merge' | 'replace') => void;
@@ -156,6 +159,7 @@ export const useStore = create<ScoreBlockStore>()(
       theme: 'system',
       designStyle: 'tabletop',
       wakeLockEnabled: true,
+      keypadMode: 'auto',
       authUser: null,
       authChecked: false,
       serverSyncStatus: 'connecting',
@@ -626,6 +630,7 @@ export const useStore = create<ScoreBlockStore>()(
       setTheme: (theme) => set({ theme }),
       setDesignStyle: (designStyle) => set({ designStyle }),
       setWakeLockEnabled: (wakeLockEnabled) => set({ wakeLockEnabled }),
+      setKeypadMode: (keypadMode) => set({ keypadMode }),
       applySettings: (settings) =>
         set((s) => ({
           theme: settings.theme ?? s.theme,
@@ -634,6 +639,7 @@ export const useStore = create<ScoreBlockStore>()(
             typeof settings.wakeLockEnabled === 'boolean'
               ? settings.wakeLockEnabled
               : s.wakeLockEnabled,
+          keypadMode: settings.keypadMode ?? s.keypadMode,
         })),
 
       exportBackup: () => {
@@ -649,6 +655,7 @@ export const useStore = create<ScoreBlockStore>()(
             theme: state.theme,
             designStyle: state.designStyle,
             wakeLockEnabled: state.wakeLockEnabled,
+            keypadMode: state.keypadMode,
           },
         };
       },
@@ -663,6 +670,7 @@ export const useStore = create<ScoreBlockStore>()(
         if (typeof data.settings?.wakeLockEnabled === 'boolean') {
           settingsPatch.wakeLockEnabled = data.settings.wakeLockEnabled;
         }
+        if (data.settings?.keypadMode) settingsPatch.keypadMode = data.settings.keypadMode;
         if (mode === 'replace') {
           set((s) => ({
             players: data.players,
@@ -672,6 +680,7 @@ export const useStore = create<ScoreBlockStore>()(
             theme: settingsPatch.theme ?? s.theme,
             designStyle: settingsPatch.designStyle ?? s.designStyle,
             wakeLockEnabled: settingsPatch.wakeLockEnabled ?? s.wakeLockEnabled,
+            keypadMode: settingsPatch.keypadMode ?? s.keypadMode,
           }));
           return;
         }
@@ -693,6 +702,7 @@ export const useStore = create<ScoreBlockStore>()(
             theme: settingsPatch.theme ?? s.theme,
             designStyle: settingsPatch.designStyle ?? s.designStyle,
             wakeLockEnabled: settingsPatch.wakeLockEnabled ?? s.wakeLockEnabled,
+            keypadMode: settingsPatch.keypadMode ?? s.keypadMode,
           };
         });
       },
@@ -711,6 +721,7 @@ export const useStore = create<ScoreBlockStore>()(
         theme: state.theme,
         designStyle: state.designStyle,
         wakeLockEnabled: state.wakeLockEnabled,
+        keypadMode: state.keypadMode,
       }),
     },
   ),

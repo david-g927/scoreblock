@@ -302,6 +302,7 @@ export function Phase10Tracker({ match }: { match: Match }) {
                   />
                 ) : (
                   <QuickNumberInput
+                    label={p.name}
                     value={e.penaltyPoints}
                     allowNegative={false}
                     quickButtons={PHASE10_BUTTONS}

@@ -352,6 +352,7 @@ export function CaboTracker({ match }: { match: Match }) {
                   />
                 ) : (
                   <QuickNumberInput
+                    label={p.name}
                     value={e.rawPoints}
                     allowNegative={false}
                     quickButtons={CABO_QUICK_BUTTONS}

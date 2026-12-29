@@ -282,6 +282,7 @@ export function RommeTracker({ match }: { match: Match }) {
                       />
                     ) : (
                       <QuickNumberInput
+                        label={p.name}
                         value={raw}
                         quickButtons={ROMME_BUTTONS}
                         onChange={(val) => setRawScores((prev) => ({ ...prev, [p.id]: val }))}
